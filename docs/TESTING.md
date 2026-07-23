@@ -8,10 +8,12 @@ Verified on 2026-07-23 from `/Users/leebarry/Projects/kor-pi`.
 npm test
 ```
 
-The suite performs strict TypeScript checking, static architecture/config validation, **29 behavioral tests across 11 test files**, and Pi RPC discovery of **22 commands/resources from one bootstrap**.
+The suite performs strict TypeScript checking, static architecture/config validation, **40 behavioral tests across 14 test files**, and Pi RPC discovery of **23 commands/resources from one bootstrap**.
 
 Behavioral coverage includes:
 
+- Mission Deck event contract, JSONL streaming mapping, secret redaction, subscriber fault isolation, and listener leak disposal
+- responsive snapshot/property rendering at 50/80/100/120/140/220 columns, ANSI width clamps, monochrome semantics, focus, 250 ms throttle, timer cleanup, and headless degradation
 - version-2 schema, profile selection precedence, SOTA/workhorse pairs, Grok thinking ceiling, and cross-family validation
 - version-1 migration, project trust, role tool ceilings, and escalation rejection
 - authoritative review envelope union, seeded BLOCKER non-downgrade, and `PASS WITH NOTES`
@@ -26,6 +28,30 @@ The test output is intentionally printed to stdout. Additional release commands:
 ```text
 npm pack --dry-run
 npm audit --omit=dev --audit-level=high
+```
+
+## Mission Deck end-to-end evidence
+
+The provider-free suite uses recorded/fake Pi JSONL streams containing `message_update`, `tool_execution_start`, `tool_execution_update`, `tool_execution_end`, and `message_end`. It proves that streamed deltas provide proof-of-life while usage remains counted once from completion. Snapshot tests cover full/compact/off, rail, live lanes, sealed RED/GREEN gate state, envelope severity chips, cancellation glyphs, resize tiers, and monochrome output.
+
+Real `/tmp/kor-pi-*` runs listed below remain valid execution evidence. New runs record `{ "ui": { "mode": "full", "deck": "kor-mission-deck" } }` in `routes.json`; Mission Deck itself writes nothing and persists no streamed thinking. Global RPC smoke verifies that default Deck registration does not corrupt JSON/RPC and that `/kor-ui` is discoverable from the single bootstrap.
+
+Verified end to end at `2026-07-23T15:31:53Z`:
+
+- `npm test`: 40/40 behavioral tests plus typecheck, static validation, and 23-resource RPC smoke PASS.
+- `npm pack --dry-run`: PASS; all five `extensions/tui/*.ts` modules included.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilities.
+- `npm run install:global`: PASS; settings records `/Users/leebarry/Projects/kor-pi`.
+- Unrelated-CWD global RPC: `/kor-ui compact` and `/kor-doctor` PASS with no extension errors.
+- Real pseudo-terminal startup: `/tmp/kor-mission-deck-tui.log` contains the default `KOR · sota · ready` footer and exits cleanly with no stderr.
+- Deterministic artifact evidence: `/tmp/kor-pi-integrated-sota-mrxo4rzr`, `/tmp/kor-pi-integrated-workhorse-mrxo4rzt`, and `/tmp/kor-pi-integrated-failure-retry-mrxo4rzu`.
+
+Reproduction:
+
+```bash
+npm test
+npm run integration:evidence
+npm pack --dry-run
 ```
 
 ## Provider routing verification — 3.0.1

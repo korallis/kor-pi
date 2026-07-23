@@ -60,6 +60,20 @@ Harness compatibility and deterministic workflows:
 
 The typed `subagent` tool returns fused logical roles in single, parallel, and chain modes. It exposes no lane/model/topology bypass.
 
+## KOR Mission Deck
+
+Mission Deck is the default-on, phase-aware TUI for every kor command. It renders only typed kernel events: a pipeline rail, live ARCHITECT/BUILDER cells, reducer progress, gate lifecycle, review envelopes, retries, budgets, usage, cost, cancellation, and artifact paths. Fusion uses the familiar split screen; parallel and coordinate runs use responsive active-cell grids instead of unreadable six-column layouts.
+
+```text
+/kor-ui full       # rail + live cells + profile footer (default)
+/kor-ui compact    # rail + footer
+/kor-ui off        # line logs; execution and artifacts are unchanged
+```
+
+The Deck installs only in Pi TUI mode. Headless text degrades to safe line logs; JSON and RPC streams remain free of widget output. Tab cycles the focused active cell. Escape remains the single command-level cancellation control and terminates the complete descendant tree. Preview text is redacted before rendering; streamed thinking is proof-of-life only and is never persisted by the Deck.
+
+The footer is profile-forward while active (`sota · Fable + Sol · calls/cost/context`) and recalls the last terminal result while idle. Durable completion panels remain in transcript scrollback, and full evidence remains in private `/tmp/kor-pi-*` artifacts.
+
 ## Kernel and artifacts
 
 `package.json` exports one bootstrap: `extensions/kor-pi.ts`. The bootstrap registers all commands and the typed tool against one resolver and `extensions/kernel/index.ts`. Only the kernel creates model children, restores provider extensions, enforces physical concurrency and call budgets, controls one-writer access, seals gates, cancels descendants, and writes provenance.

@@ -33,8 +33,9 @@ for (const role of roles) {
   check(`role ${role}`, Boolean(fm.topology) && !fm.model && !fm.thinking && Boolean(fm.tools));
 }
 const commandSource = text("extensions/commands.ts");
-for (const name of ["kor-profile","kor-routes","kor-doctor","kor-config","scout","plan","build","review","security","document","parallel","debate","coordinate","team","opinion","fusion","auto-validate"]) {
-  check(`command /${name}`, commandSource.includes(`registerCommand("${name}"`) || commandSource.includes(`command("${name}"`) || commandSource.includes(`focused("${name}"`));
+const registeredCommandSource = `${commandSource}\n${text("extensions/tui/deck.ts")}`;
+for (const name of ["kor-profile","kor-routes","kor-doctor","kor-config","kor-ui","scout","plan","build","review","security","document","parallel","debate","coordinate","team","opinion","fusion","auto-validate"]) {
+  check(`command /${name}`, registeredCommandSource.includes(`registerCommand("${name}"`) || registeredCommandSource.includes(`command("${name}"`) || registeredCommandSource.includes(`focused("${name}"`));
 }
 const extensionFiles = [];
 function walk(dir) { for (const item of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, item.name); if (item.isDirectory()) walk(full); else if (/\.(ts|js|mjs)$/.test(item.name)) extensionFiles.push(full); } }
@@ -44,6 +45,8 @@ check("kernel owns physical child creation", spawners.length > 0 && spawners.eve
 check("profile selection surface", commandSource.includes("KOR_PI_APPROVE_PROJECT_RESOURCES") && text("extensions/config.ts").includes("KOR_PI_PROFILE") && text("extensions/kor-pi.ts").includes("kor-profile"));
 check("review envelope and immutable gate", text("extensions/kernel/index.ts").includes("buildReviewEnvelope") && text("extensions/kernel/index.ts").includes("sealArtifact"));
 check("artifact provenance contract", ["calls.jsonl", "routes.json", "provenance.json", "summary.json"].every((token) => text("extensions/kernel/index.ts").includes(token)));
+check("Mission Deck default-on", text("extensions/kor-pi.ts").includes("registerMissionDeck") && ["events.ts", "layout.ts", "deck.ts", "footer.ts", "panels.ts"].every((file) => fs.existsSync(path.join(root, "extensions", "tui", file))));
+check("kernel event streaming", text("extensions/kernel/index.ts").includes("message_update") && text("extensions/kernel/index.ts").includes("tool_execution_start") && text("extensions/kernel/index.ts").includes("missionEvents.publish"));
 check("no legacy namespace", extensionFiles.every((file) => !fs.readFileSync(file, "utf8").includes("@mariozechner/")));
 check("fusion-native docs", text("README.md").toLowerCase().includes("workhorse") && text("docs/fusionspec.md").includes("Release acceptance criteria"));
 

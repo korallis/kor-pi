@@ -89,3 +89,18 @@ Project `.pi/kor-pi.json` is ignored under normal user scope. After Pi project t
 Version 1 fails closed with an actionable `/kor-config --migrate` message. Migration is explicit and previewed. It maps old planner/builder routes to SOTA lanes, preserves valid role tool reductions, lists discarded scout/reviewer/security/documenter models, creates a mode-0600 timestamped backup, validates family diversity, and atomically replaces the global file after confirmation. Project migration still requires project trust. Restore the backup to roll back.
 
 `/kor-config` validates before an atomic mode-0600 write. `/kor-routes` shows one pair and six topologies. `/kor-doctor` reports active-profile failures as errors and inactive-profile availability problems as warnings.
+
+## Mission Deck presentation
+
+Mission Deck is enabled by default and requires no package or project flag. Presentation is session-local and never changes route, trust, budget, gate, or artifact semantics:
+
+```text
+/kor-ui             # show current mode
+/kor-ui full        # pipeline rail, live cells, and footer (default)
+/kor-ui compact     # pipeline rail and footer only
+/kor-ui off         # disable widget; use safe line logs where applicable
+```
+
+The selected mode is included in each run's frozen `routes.json` UI field. TUI components are installed only when Pi reports `ctx.mode === "tui"`. Headless text uses line logs on stderr; JSON and RPC do not receive terminal widgets. Preview redaction is mandatory in every mode, and streamed thinking/text is not persisted by the Deck.
+
+Responsive layout is automatic: wide cell grid at 140 columns, one detailed cell plus compact roster at 100–139, stacked cells at 70–99, and a condensed active-lane view below 70. There is no configuration that permits TUI code to spawn children or write artifacts.

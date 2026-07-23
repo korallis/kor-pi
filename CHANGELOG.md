@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Mission Deck
+
+- Added the default-on KOR Mission Deck with a profile-forward footer, responsive pipeline rail/live cells, durable command-family panels, full/compact/off modes, tab focus, and headless line-log degradation.
+- Added a typed, fault-isolated kernel event bus covering lane streaming/tools, reducers, sealed gates, review envelopes, writer rounds, budgets, retries, cancellation, and completion.
+- Upgraded the kernel JSONL parser for live `message_update` and tool-execution telemetry while preserving single-count usage accounting.
+- Added preview secret redaction, 250 ms render coalescing, active-only elapsed timers, width/monochrome snapshots, property checks, fake JSONL fixtures, and leak/fault tests.
+- Documented the Deck architecture, configuration, testing, lifecycle, and artifact boundary.
+
 ## 3.0.1 — 2026-07-24
 
 - Corrected shipped provider routing to match the active Pi registry: SOTA now uses `claude-agent-sdk/claude-fable-5`, and workhorse uses `xai/grok-4.5` with Terra.

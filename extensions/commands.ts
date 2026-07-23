@@ -44,6 +44,7 @@ interface StartupOptions extends ResolveOptions {}
 
 const READ_ONLY_ROLES = new Set<RoleName>(["scout", "planner", "reviewer", "security-reviewer"]);
 const DEFAULT_PARALLEL: RoleName[] = ["scout", "planner", "reviewer", "security-reviewer"];
+const STATUS_STOPPED = "⊘ STOPPED — Escape pressed";
 
 function words(raw: string): string[] {
   const output: string[] = []; let current = ""; let quote: string | undefined; let escaped = false;
@@ -72,8 +73,8 @@ function positive(value: string | undefined, label: string, min: number, max: nu
   if (value === undefined) return fallback;
   const number = Number(value); if (!Number.isInteger(number) || number < min || number > max) throw new Error(`${label} must be ${min}-${max}`); return number;
 }
-function notifyResult(pi: ExtensionAPI, title: string, run: RunContext, body: string, ok = true): void {
-  pi.sendMessage({ customType: "kor-pi", content: `## ${title}\n\n${body}\n\nArtifacts: \`${run.dir}\``, display: true, details: { ok, runId: run.id, artifactsDir: run.dir, profile: run.profile.name } });
+function notifyResult(pi: ExtensionAPI, title: string, run: RunContext, body: string, ok = true, extra: Record<string, unknown> = {}): void {
+  pi.sendMessage({ customType: "kor-pi", content: `## ${title}\n\n${body}\n\nArtifacts: \`${run.dir}\``, display: true, details: { ok, partial: !ok, workflow: run.workflow, runId: run.id, artifactsDir: run.dir, profile: run.profile.name, ...extra } });
 }
 function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 
@@ -97,7 +98,13 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
     handler: async (raw: string | undefined, ctx: ExtensionCommandContext) => {
       const active = begin(ctx, name); const fusion = kernel();
       try { ctx.ui.setStatus("kor-pi", `${name}: resolving frozen profile`); await handler(raw ?? "", ctx, fusion, active.controller.signal); }
-      catch (error) { ctx.ui.notify(`kor-pi /${name}: ${errorText(error)}`, "error"); }
+      catch (error) {
+        if (active.controller.signal.aborted) {
+          const artifactsDir = fusion.lastRun?.dir;
+          pi.sendMessage({ customType: "kor-pi", content: `${STATUS_STOPPED}\n\nThe complete descendant tree was cancelled.${artifactsDir ? `\n\nArtifacts: \`${artifactsDir}\`` : ""}`, display: true, details: { ok: false, partial: true, stopped: true, workflow: name, runId: fusion.lastRun?.id, artifactsDir, profile: fusion.lastRun?.profile.name } });
+        }
+        ctx.ui.notify(`kor-pi /${name}: ${errorText(error)}`, "error");
+      }
       finally { active.release(); }
     },
   });
@@ -108,7 +115,7 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
     description: "Show the fusion-native kor-pi command surface",
     handler: async (_raw, ctx) => ctx.ui.notify([
       "kor-pi 3: two compute lanes, six role contracts, one fusion kernel",
-      "Profiles: /kor-profile /kor-routes /kor-config /kor-doctor",
+      "Profiles: /kor-profile /kor-routes /kor-config /kor-doctor · UI: /kor-ui full|compact|off",
       "Focused: /scout /plan /build /review /security /document",
       "Team: /parallel /debate /coordinate /team",
       "Harness: /opinion /fusion /auto-validate /thinking /system-prompt /fh-reset",
@@ -246,7 +253,7 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
     try {
       const plan = await fusion.fusePair(run, "planner", `Plan this implementation and define executable acceptance criteria.\n\n${raw}`, "planner");
       const gate = await fusion.runGatedWrite(run, raw, plan.fused.text); await fusion.finalize(run, gate.ok, { gateSha256: gate.digest, corrections: gate.corrections });
-      notifyResult(pi, gate.ok ? "Auto-validate PASS" : "Auto-validate FAIL", run, `Gate: ${gate.ok ? "PASS" : "FAIL"}\nCorrections: ${gate.corrections}`, gate.ok);
+      notifyResult(pi, gate.ok ? "Auto-validate PASS" : "Auto-validate FAIL", run, `Gate: ${gate.ok ? "PASS" : "FAIL"}\nCorrections: ${gate.corrections}`, gate.ok, { gateDigest: gate.digest, gateBaseline: "RED", gateFinal: gate.ok ? "GREEN" : "RED" });
     } catch (error) { await fusion.finalize(run, false, { error: errorText(error) }); throw error; }
   }));
 
@@ -321,7 +328,9 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
       await writeArtifact(run, "repository-validation.txt", "Immutable gate and both authoritative review envelopes passed after fused documentation.\n");
       const completionRule = `gate=0; correctness/security=${PASSING_VERDICTS.join(" or ")}; no unresolved fixes; documentation success`;
       await fusion.finalize(run, true, { corrections, correctness: correctness.envelope.verdict, security: security.envelope.verdict, documentation: "completed", completionRule, documenterCall: docs.writer.callId });
-      notifyResult(pi, "Coordinate PASS", run, `Profile: ${run.profile.name}\nGate: PASS\nCorrectness: ${correctness.envelope.verdict}\nSecurity: ${security.envelope.verdict}\nDocumentation: completed`);
+      const findings = [...correctness.envelope.findings, ...security.envelope.findings];
+      const count = (severity: string) => findings.filter((finding) => finding.severity === severity).length;
+      notifyResult(pi, "Coordinate PASS", run, `Profile: ${run.profile.name}\nGate: PASS\nCorrectness: ${correctness.envelope.verdict}\nSecurity: ${security.envelope.verdict}\nDocumentation: completed`, true, { gateDigest: gate.digest, gateBaseline: "RED", gateFinal: "GREEN", verdict: "PASS", blocker: count("BLOCKER"), high: count("HIGH"), medium: count("MEDIUM"), low: count("LOW") });
     } catch (error) { await fusion.finalize(run, false, { error: errorText(error), documentation: "skipped unless prior stages passed" }); throw error; }
   }));
 

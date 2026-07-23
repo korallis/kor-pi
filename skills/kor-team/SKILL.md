@@ -40,4 +40,4 @@ Use `/coordinate <task>` for significant implementation:
 
 The typed `subagent` tool returns fused logical results in single/parallel/chain modes and exposes no lane/model/topology bypass. Package/global scope is default. Project config/resources require Pi project trust and explicit approval; they may select a profile and reduce capabilities but cannot redefine models, families, topology, or fusion.
 
-Use `/kor-routes` for the frozen pair/topologies and `/kor-doctor` for schema, trust, family, provider, model, and thinking-ceiling checks. Treat `/tmp/kor-pi-*` artifacts as sensitive.
+Mission Deck is default-on in Pi's TUI and shows the profile, pipeline rail, live fusion cells, reducer, gate, envelopes, retries, budgets, cost, and cancellation state. Use `/kor-ui full|compact|off` to change presentation without changing execution; Tab focuses an active cell and Escape cancels the complete run. Use `/kor-routes` for the frozen pair/topologies and `/kor-doctor` for schema, trust, family, provider, model, and thinking-ceiling checks. Treat `/tmp/kor-pi-*` artifacts as sensitive.

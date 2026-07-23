@@ -1,12 +1,15 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { ProfileName, ThinkingLevel } from "./config.ts";
 import { registerKorCommands } from "./commands.ts";
+import { registerMissionDeck } from "./tui/deck.ts";
 
 /**
  * The single kor-pi package bootstrap. Every command family shares one profile
  * resolver and the fusion kernel; no adapter creates model children directly.
  */
 export default function korPi(pi: ExtensionAPI): void {
+  // Default-on: the Deck subscribes before the kernel-backed commands begin emitting.
+  registerMissionDeck(pi);
   pi.registerFlag("kor-profile", { description: "Select sota or workhorse for all kor commands", type: "string" });
   pi.registerFlag("architect", { description: "Trusted startup override for the ARCHITECT lane model", type: "string" });
   pi.registerFlag("builder", { description: "Trusted startup override for the BUILDER lane model", type: "string" });

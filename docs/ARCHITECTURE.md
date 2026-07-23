@@ -51,6 +51,16 @@ Both lanes assess the verified state read-only. A fresh reducer creates the plan
 
 Raw host chat remains the selected Pi host model and is not automatically fused.
 
+## Mission Deck event bus — view over truth
+
+The kernel is the sole emitter of typed `KorEvent` transitions. `extensions/tui/events.ts` provides a synchronous, fault-isolated subscription bus; no command adapter or renderer emits execution facts. `run-start`, stage, lane, reducer, gate, envelope, writer, budget, cancellation, and completion events all carry a run ID, timestamp, and monotonic sequence.
+
+The child JSONL parser consumes `message_update`, tool execution lifecycle, `message_end`, and `agent_settled`. Text/thinking deltas provide redacted proof-of-life but never change usage. Usage is counted once from final assistant messages and reconciled to `calls.jsonl` at completion.
+
+`extensions/tui/deck.ts` is a pure reducer and renderer over events. It owns no process, session, route, gate, or artifact operation. It installs a coalesced live widget in TUI mode, while `footer.ts` installs a profile-forward footer and `panels.ts` renders durable command-family results. Layout is responsive at 70/100/140-column tiers; completed/waiting cells collapse while active cells remain detailed. A renderer exception is isolated by the event bus and cannot stop kernel execution.
+
+Mission Deck is registered unconditionally by `extensions/kor-pi.ts`. `/kor-ui full|compact|off` changes presentation only. Headless text uses safe line logs and JSON/RPC remain TUI-free. Tab changes active-cell focus; Escape is still owned by the single command AbortController, preserving whole-tree cancellation.
+
 ## Artifacts
 
-Each run directory includes route/config snapshots, manifest, `calls.jsonl`, role lane files, reducer output, provenance, and `summary.json`. Run directories are 0700; normal files 0600; gates 0400. `routes.json` names exactly two lane models and six topologies. Complete stored output is not truncated with the UI.
+Each run directory includes route/config snapshots, manifest, `calls.jsonl`, role lane files, reducer output, provenance, and `summary.json`. Run directories are 0700; normal files 0600; gates 0400. `routes.json` names exactly two lane models and six topologies plus the selected UI mode. Complete stored output is not truncated with the UI. Mission Deck never writes artifacts or persists streamed thinking; it only renders redacted event previews.

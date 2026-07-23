@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extension = path.join(root, "extensions/kor-pi.ts");
 const args = ["--mode", "rpc", "--no-session", "--no-extensions", "--no-skills", "--no-context-files", "--extension", extension, "--skill", path.join(root, "skills/kor-team")];
 const required = [
-  "kor", "kor-profile", "kor-routes", "kor-config", "kor-doctor",
+  "kor", "kor-profile", "kor-routes", "kor-config", "kor-doctor", "kor-ui",
   "fusion", "auto-validate", "opinion", "system-prompt", "thinking", "fh-reset",
   "coordinate", "team", "parallel", "debate", "scout", "plan", "build", "review", "security", "document", "skill:kor-team",
 ];
