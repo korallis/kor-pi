@@ -76,7 +76,7 @@ Harness compatibility and deterministic workflows:
 /team
 ```
 
-`/coordinate` is kernel-composed: fused scout → fused planner → immutable RED gate → one writer → unchanged gate → correctness/security dual reviews → bounded corrections → fused documentation assessment → one documentation writer → final unchanged gate. Success requires gate exit 0, both authoritative envelopes `PASS` or `PASS WITH NOTES`, no unresolved fix, and successful documentation.
+`/coordinate` is kernel-composed: fused scout → fused planner → immutable RED gate → one writer → unchanged gate → correctness/security dual reviews → bounded corrections → fused documentation assessment → one documentation writer → final unchanged gate. Success requires gate exit 0, both authoritative envelopes `PASS` or `PASS WITH NOTES` with non-empty evidence and residual-risk assessment, no unresolved fix, and successful documentation.
 
 The typed `subagent` tool returns fused logical roles in single, parallel, and chain modes. It exposes no lane/model/topology bypass.
 
@@ -109,7 +109,7 @@ pi
 
 ```text
 /kor-doctor
-/coordinate Build a basic task-list web app in this empty repository. Use Vite, TypeScript, and vanilla DOM APIs. Users must be able to add, complete, filter, and delete tasks; persist tasks in localStorage; use the app with a keyboard; and use it at 375px width. Add unit tests for task state and persistence, add npm scripts for dev/build/test, and document setup and usage. Do not add a backend or authentication. Completion requires the production build and all tests to pass.
+/coordinate Build a basic task-list web app in this empty repository. Use Vite, TypeScript, and vanilla DOM APIs. Users must be able to add, complete, filter, and delete tasks; persist tasks in localStorage; use the app with a keyboard; and use it at 375px width. Add unit tests for task state and persistence, add Bun scripts for dev/build/test, and document setup and usage. Do not add a backend or authentication. Completion requires the production build and all tests to pass.
 ```
 
 What happens:
@@ -127,8 +127,8 @@ After completion, inspect the working tree and the artifact path shown by the De
 ```bash
 git diff --stat
 git diff
-npm test
-npm run build
+bun run test
+bun run build
 ```
 
 For a simpler no-build-tool prototype, replace the stack sentence with `Use one index.html, styles.css, and app.js with no dependencies.` For a decision before any files are changed, run `/fusion Should this app use vanilla TypeScript or React for these requirements?` and then include the decision in `/coordinate`.
@@ -183,7 +183,7 @@ On a narrow terminal—or after `/kor-ui compact`—the Deck keeps only the two-
 
 ![Compact KOR Mission Deck showing the active coordinate phase, gate state, and call budget](docs/images/mission-deck-compact.svg)
 
-These representative screenshots are generated from the production `MissionDeck` renderer with deterministic typed events; terminal colors vary by Pi theme. Regenerate them after TUI changes with `npm run docs:screenshots`.
+These representative screenshots are generated from the production `MissionDeck` renderer with deterministic typed events; terminal colors vary by Pi theme. Regenerate them after TUI changes with `bun run docs:screenshots`.
 
 ### Reading the Deck
 
@@ -210,15 +210,17 @@ Each focused/team run uses a private `/tmp/kor-pi-<run-id>/` (directory 0700; fi
 
 ## Install globally
 
-Requirements: Pi 0.81.1+, Node 22.19+, `uv`, selected model authentication, and the `claude-agent-sdk-pi` package for shipped Anthropic routes.
+Requirements: Pi 0.81.1+, Bun 1.3.14+, Node 22.19+, `uv`, selected model authentication, and the `claude-agent-sdk-pi` package for shipped Anthropic routes.
 
 ```bash
 git clone git@github.com:korallis/kor-pi.git
 cd kor-pi
-npm ci
-npm test
-npm run install:global
+bun install --frozen-lockfile
+bun run test
+bun run install:global
 ```
+
+> Use `bun run test`, not `bun test`: the latter invokes Bun's test runner directly and skips kor-pi's typecheck, static validation, and RPC smoke gates.
 
 The installer records this checkout's resolved absolute path in `~/.pi/agent/settings.json`. Restart Pi or run `/reload`, then `/kor-doctor`.
 
@@ -233,12 +235,12 @@ Reviewers retain shell for non-destructive checks, but shell is not a sandbox. B
 ## Develop and verify
 
 ```bash
-npm ci
-npm test
-npm run docs:screenshots   # regenerate README TUI images after renderer changes
-npm pack --dry-run
-npm audit --omit=dev --audit-level=high
-npm run live:validate        # opt-in provider-backed matrix
+bun install --frozen-lockfile
+bun run test
+bun run docs:screenshots   # regenerate README TUI images after renderer changes
+bun pm pack --dry-run
+bun audit
+bun run live:validate      # opt-in provider-backed matrix
 ```
 
 The authoritative implementation contract is [docs/fusionspec.md](docs/fusionspec.md). Architecture, configuration, test evidence, provenance, and release history are in `docs/` and `CHANGELOG.md`.
@@ -246,7 +248,7 @@ The authoritative implementation contract is [docs/fusionspec.md](docs/fusionspe
 ## Uninstall
 
 ```bash
-npm run uninstall:global
+bun run uninstall:global
 ```
 
 The portable script resolves its own checkout; it contains no user-specific path.

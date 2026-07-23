@@ -25,7 +25,7 @@ Judgment uses AND semantics: both independent workers must complete, then a fres
 - `runFusedDocumentation`: two assessments, fresh plan reduction, one BUILDER-lane documentation writer, final gate.
 - `finalize`: summary totals derived from the `calls.jsonl` ledger.
 
-`maxParallel` counts physical children; `maxWorkflowCalls` reserves every model call before launch. Budget exhaustion fails before an excess call starts. A run uses one process cancellation tree. Timeout, Escape, shutdown, or explicit abort terminate descendants and grandchildren.
+`maxParallel` counts physical children; `maxWorkflowCalls` reserves every model call before launch. Budget exhaustion fails before an excess call starts. A run uses one process cancellation tree. On POSIX, timeout, Escape, shutdown, explicit abort, and normal lane/process completion terminate the process group so descendants and grandchildren cannot survive a finished child. Windows receives best-effort direct-child termination; use OS isolation when descendant containment is required there.
 
 ## Topologies
 
@@ -39,7 +39,7 @@ ARCHITECT designs executable acceptance criteria before mutation. Parent code wr
 
 ### Fused review
 
-Both lanes inspect independently and emit strict JSON. Parent code unions findings and required fixes into an authoritative envelope. Either FAIL, any BLOCKER/HIGH, or any unresolved required fix makes the envelope FAIL. Reducer prose cannot downgrade it.
+Both lanes inspect independently and emit strict JSON with non-empty observed evidence and residual-risk assessment. Parent code unions findings and required fixes into an authoritative envelope. Either FAIL, any BLOCKER/HIGH, any unresolved required fix, or missing evidence/residual risk makes the envelope FAIL. Reducer prose cannot downgrade it.
 
 ### Fused documentation
 

@@ -64,7 +64,7 @@ const coordinate = buildSnapshot("coordinate", [
   ["lane-spawn", { callId: "review-a", stage: "review", lane: "architect", role: "reviewer", model: "claude-agent-sdk/claude-fable-5", thinking: "xhigh", tools: ["read", "bash"], attempt: 1 }],
   ["lane-stream", { callId: "review-a", state: "thinking", preview: "checking behavior against the sealed acceptance gate" }],
   ["lane-spawn", { callId: "review-b", stage: "review", lane: "builder", role: "reviewer", model: "openai-codex/gpt-5.6-sol", thinking: "xhigh", tools: ["read", "bash"], attempt: 1 }],
-  ["lane-tool", { callId: "review-b", phase: "start", label: "npm test" }],
+  ["lane-tool", { callId: "review-b", phase: "start", label: "bun run test" }],
   ["envelope", { stage: "review", verdict: "PASS WITH NOTES", blocker: 0, high: 0, medium: 1, low: 0, requiredFixes: 0 }],
 ]);
 

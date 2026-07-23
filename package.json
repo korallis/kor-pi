@@ -3,6 +3,7 @@
   "version": "3.0.1",
   "description": "A fusion-native Pi package with two configurable compute lanes, six role contracts, immutable gated writing, and complete provenance.",
   "type": "module",
+  "packageManager": "bun@1.3.14",
   "license": "MIT",
   "private": false,
   "keywords": [
@@ -13,7 +14,8 @@
     "workflow"
   ],
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "bun": ">=1.3.14"
   },
   "files": [
     "agents",
@@ -23,22 +25,24 @@
     "prompts",
     "scripts",
     "skills",
+    "tests",
     "validation",
     "README.md",
     "LICENSE",
     "AGENTS.md",
     "CHANGELOG.md",
+    "bun.lock",
     "tsconfig.json"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "validate": "node scripts/validate.mjs",
     "smoke": "node scripts/smoke-rpc.mjs",
-    "behavioral": "node --test tests/*.test.mjs",
+    "behavioral": "node scripts/run-behavioral-tests.mjs",
     "integration:evidence": "node scripts/create-integration-evidence.mjs",
     "docs:screenshots": "node scripts/generate-readme-screenshots.mjs",
     "live:validate": "node scripts/create-live-validation-evidence.mjs",
-    "test": "npm run typecheck && npm run validate && npm run behavioral && npm run smoke",
+    "test": "bun run typecheck && bun run validate && bun run behavioral && bun run smoke",
     "install:global": "bash scripts/install.sh",
     "uninstall:global": "bash scripts/uninstall.sh"
   },
@@ -58,7 +62,7 @@
     "typebox": "1.1.38"
   },
   "devDependencies": {
-    "@types/node": "^24.12.0",
-    "typescript": "^5.9.3"
+    "@types/node": "24.13.3",
+    "typescript": "5.9.3"
   }
 }

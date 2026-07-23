@@ -5,10 +5,10 @@ Verified on 2026-07-23 from `/Users/leebarry/Projects/kor-pi`.
 ## Automated release suite
 
 ```text
-npm test
+bun run test
 ```
 
-The suite performs strict TypeScript checking, static architecture/config validation, **40 behavioral tests across 14 test files**, and Pi RPC discovery of **23 commands/resources from one bootstrap**.
+Use `bun run test`, not `bun test`: the latter invokes Bun's test runner directly and skips typecheck, static validation, and RPC smoke. The full suite performs strict TypeScript checking, static architecture/config validation, **45 behavioral tests across 14 test files**, and Pi RPC discovery of **23 commands/resources from one bootstrap**. The behavioral runner fails if packaging omits every test; published tarballs include the suite so installation cannot report a false zero-test pass.
 
 Behavioral coverage includes:
 
@@ -20,15 +20,18 @@ Behavioral coverage includes:
 - retry/budget/writer architecture contracts and correction-cap/documenter-skip behavior
 - physical concurrency, timeout, cancellation, descendant/grandchild termination
 - immutable gate seal and tamper failure
-- artifact modes, frozen routes, calls-ledger/summary accounting, and provenance
+- artifact modes, frozen routes, calls-ledger/summary accounting, provenance, and symlink escape rejection
+- bounded stdout/stderr and JSONL input, residual descendant cleanup after normal completion, and evidence-required review contracts
 - focused/team command ownership, parallel writer rejection, debate rounds/fresh judge, and typed-tool lane-bypass rejection
 
 The test output is intentionally printed to stdout. Additional release commands:
 
 ```text
-npm pack --dry-run
-npm audit --omit=dev --audit-level=high
+bun pm pack --dry-run
+bun audit
 ```
+
+The 2026-07-23 security sweep also verified a fresh-copy `bun install --frozen-lockfile`, full `bun run test`, Bun-native test compatibility, package dry-run, native advisory audit, registry signatures/attestations, ShellCheck, and high-confidence secret history scan. See [`validation/security-sweep-3.0.1.md`](../validation/security-sweep-3.0.1.md).
 
 ## Mission Deck end-to-end evidence
 
@@ -36,22 +39,22 @@ The provider-free suite uses recorded/fake Pi JSONL streams containing `message_
 
 Real `/tmp/kor-pi-*` runs listed below remain valid execution evidence. New runs record `{ "ui": { "mode": "full", "deck": "kor-mission-deck" } }` in `routes.json`; Mission Deck itself writes nothing and persists no streamed thinking. Global RPC smoke verifies that default Deck registration does not corrupt JSON/RPC and that `/kor-ui` is discoverable from the single bootstrap.
 
-Verified end to end at `2026-07-23T15:31:53Z`:
+Verified end to end at `2026-07-23T15:31:53Z` (Mission Deck QA under the then-current npm release gate; see [`validation/mission-deck-qa.md`](../validation/mission-deck-qa.md)):
 
-- `npm test`: 40/40 behavioral tests plus typecheck, static validation, and 23-resource RPC smoke PASS.
-- `npm pack --dry-run`: PASS; all five `extensions/tui/*.ts` modules included.
-- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilities.
-- `npm run install:global`: PASS; settings records `/Users/leebarry/Projects/kor-pi`.
+- Full package suite: typecheck, static validation, behavioral tests, and 23-resource RPC smoke PASS.
+- Package dry-run: PASS; all five `extensions/tui/*.ts` modules included.
+- Production audit: 0 high-or-above vulnerabilities.
+- Global install: PASS; settings records `/Users/leebarry/Projects/kor-pi`.
 - Unrelated-CWD global RPC: `/kor-ui compact` and `/kor-doctor` PASS with no extension errors.
 - Real pseudo-terminal startup: `/tmp/kor-mission-deck-tui.log` contains the default `KOR · sota · ready` footer and exits cleanly with no stderr.
 - Deterministic artifact evidence: `/tmp/kor-pi-integrated-sota-mrxo4rzr`, `/tmp/kor-pi-integrated-workhorse-mrxo4rzt`, and `/tmp/kor-pi-integrated-failure-retry-mrxo4rzu`.
 
-Reproduction:
+Current reproduction uses the Bun release gate:
 
 ```bash
-npm test
-npm run integration:evidence
-npm pack --dry-run
+bun run test
+bun run integration:evidence
+bun pm pack --dry-run
 ```
 
 ## Provider routing verification — 3.0.1
@@ -99,11 +102,11 @@ Deterministic integration evidence preserves a successful SOTA fixture, workhors
 - `/tmp/kor-pi-integrated-workhorse-mrxjoubn`
 - `/tmp/kor-pi-integrated-failure-retry-mrxjoubn`
 
-`npm test` also launches real local descendants: timeout and AbortSignal cancellation return 124/130, and a grandchild scheduled to write a survival marker never survives process-group termination. Budget and semaphore tests prove no excess call/writer starts. Sealed-gate tests prove unchanged execution and tamper rejection.
+`bun run test` also launches real local descendants: timeout and AbortSignal cancellation return 124/130, and a grandchild scheduled to write a survival marker never survives process-group termination. Budget and semaphore tests prove no excess call/writer starts. Sealed-gate tests prove unchanged execution and tamper rejection.
 
 ## Global install and discovery
 
-The package registration is the absolute checkout `/Users/leebarry/Projects/kor-pi`. RPC smoke starts Pi with `--no-extensions`, explicitly loads only `extensions/kor-pi.ts`, and discovers all 21 extension commands plus `skill:kor-team` (22 resources total). `/kor-doctor` checks active-profile models as errors and inactive profiles as warnings. Discovery works from unrelated directories because registration is absolute.
+The package registration is the absolute checkout `/Users/leebarry/Projects/kor-pi`. RPC smoke starts Pi with `--no-extensions`, explicitly loads only `extensions/kor-pi.ts` plus the package skill path, and discovers **23 commands/resources** from one bootstrap (including `/kor-ui` and `skill:kor-team`). `/kor-doctor` checks active-profile models as errors and inactive profiles as warnings. Discovery works from unrelated directories because registration is absolute.
 
 ## Evidence handling
 

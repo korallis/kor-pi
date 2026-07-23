@@ -17,4 +17,4 @@ The host must not reproduce this protocol with ad-hoc `subagent` calls. The hand
 8. Documentation only after gate and both reviews pass.
 9. A final integrity check, final gate, and `summary.json`.
 
-Completion requires gate exit 0, reviews of `PASS` or `PASS WITH NOTES`, and successful documentation. Child failure, gate-harness failure, tampering, malformed review, `FAIL`, cancellation, or correction-cap exhaustion fails closed.
+Completion requires gate exit 0, evidence-bearing reviews of `PASS` or `PASS WITH NOTES` (non-empty evidence and residual risk), and successful documentation. Child failure, gate-harness failure, tampering, malformed review, empty evidence, `FAIL`, cancellation, or correction-cap exhaustion fails closed. Authoritative completion criteria: `docs/fusionspec.md` §10.6.
