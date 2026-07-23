@@ -1,0 +1,23 @@
+{
+  "evidenceVersion": 1,
+  "korPiVersion": "3.0.0",
+  "verifiedAt": "2026-07-23",
+  "profiles": {
+    "sota": {
+      "architect": "claude-bridge/claude-fable-5",
+      "builder": "openai-codex/gpt-5.6-sol",
+      "liveRun": "/tmp/kor-pi-mrxgsez0-ada7e4e0-PM4imi"
+    },
+    "workhorse": {
+      "architect": "claude-bridge/claude-sonnet-5",
+      "builder": "openai-codex/gpt-5.6-terra",
+      "liveRun": "/tmp/kor-pi-mrxgt7aj-1ed25734-ir47Si"
+    },
+    "workhorse-grok-override": {
+      "profile": "workhorse",
+      "architect": "xai/grok-4.5",
+      "builder": "openai-codex/gpt-5.6-terra",
+      "liveRun": "/tmp/kor-pi-mrxgtswe-214fab0a-jFh0Ul"
+    }
+  }
+}

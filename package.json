@@ -1,7 +1,7 @@
 {
   "name": "kor-pi",
-  "version": "2.0.0",
-  "description": "A global Pi package for methodical multi-model software delivery with six isolated specialist agents and fusion workflows.",
+  "version": "3.0.0",
+  "description": "A fusion-native Pi package with two configurable compute lanes, six role contracts, immutable gated writing, and complete provenance.",
   "type": "module",
   "license": "MIT",
   "private": false,
@@ -23,6 +23,7 @@
     "prompts",
     "scripts",
     "skills",
+    "validation",
     "README.md",
     "LICENSE",
     "AGENTS.md",
@@ -35,24 +36,14 @@
     "smoke": "node scripts/smoke-rpc.mjs",
     "behavioral": "node --test tests/*.test.mjs",
     "integration:evidence": "node scripts/create-integration-evidence.mjs",
+    "live:validate": "node scripts/create-live-validation-evidence.mjs",
     "test": "npm run typecheck && npm run validate && npm run behavioral && npm run smoke",
     "install:global": "bash scripts/install.sh",
     "uninstall:global": "bash scripts/uninstall.sh"
   },
   "pi": {
     "extensions": [
-      "./extensions/fusion-harness/fusion-harness.ts",
-      "./extensions/team/index.ts",
-      "./extensions/kor-status.ts"
-    ],
-    "prompts": [
-      "./prompts/scout.md",
-      "./prompts/plan.md",
-      "./prompts/build.md",
-      "./prompts/review.md",
-      "./prompts/security.md",
-      "./prompts/document.md",
-      "./prompts/team.md"
+      "./extensions/kor-pi.ts"
     ],
     "skills": [
       "./skills"

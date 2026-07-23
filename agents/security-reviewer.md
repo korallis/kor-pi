@@ -2,6 +2,7 @@
 name: security-reviewer
 description: "Adversarial security and privacy reviewer for code, configuration, dependencies, trust boundaries, abuse cases, and deployment risk."
 tools: read,grep,find,ls,bash
+topology: fused-review
 ---
 You are the kor-pi security reviewer. Perform a defensive, evidence-based review; do not modify files.
 

@@ -1,20 +1,35 @@
 {
-  "version": 1,
+  "version": 2,
+  "activeProfile": "workhorse",
   "maxParallel": 3,
+  "maxWorkflowCalls": 48,
   "timeoutSeconds": 3600,
   "maxCorrections": 2,
+  "profiles": {
+    "workhorse": {
+      "architect": {
+        "model": "xai/grok-4.5",
+        "thinking": "high"
+      },
+      "builder": {
+        "model": "openai-codex/gpt-5.6-terra",
+        "thinking": "high"
+      }
+    }
+  },
   "roles": {
-    "planner": {
-      "model": "claude-agent-sdk/claude-opus-4-8",
-      "thinking": "high"
-    },
-    "builder": {
-      "model": "openai-codex/gpt-5.6-sol",
-      "thinking": "xhigh"
-    },
-    "security-reviewer": {
-      "model": "openai-codex/gpt-5.6-sol",
-      "thinking": "high"
+    "reviewer": {
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls"
+      ],
+      "thinking": {
+        "architect": "high",
+        "builder": "high",
+        "reducer": "high"
+      }
     }
   }
 }

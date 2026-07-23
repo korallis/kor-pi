@@ -1,88 +1,105 @@
-# Configuration
+# Configuration — schema version 2
 
-## Trusted precedence
+kor-pi has two whole-pair profiles. Profiles select compute; roles remain model-free contracts.
 
-Routing is merged in this order:
-
-1. `config/defaults.json`
-2. `~/.pi/agent/kor-pi.json`
-3. Nearest ancestor `.pi/kor-pi.json`, only with explicit project scope, Pi project trust, and approval
-
-Deterministic `/parallel`, `/debate`, `/coordinate`, and standalone fusion load only package/global routing. They do not silently cross the repository trust boundary. Project config is available through the typed `subagent` tool when project scope is explicitly selected.
-
-Top-level values use the latest approved value. Each `roles.<name>` route merges independently.
-
-## Strict schema
+## Defaults
 
 ```json
 {
-  "version": 1,
+  "version": 2,
+  "activeProfile": "sota",
   "maxParallel": 4,
+  "maxWorkflowCalls": 64,
   "timeoutSeconds": 3600,
   "maxCorrections": 2,
-  "roles": {
-    "builder": {
-      "model": "provider/model-id",
-      "thinking": "high",
-      "tools": ["read", "write", "edit", "bash", "grep", "find", "ls"]
+  "profiles": {
+    "sota": {
+      "architect": { "model": "claude-bridge/claude-fable-5", "thinking": "xhigh" },
+      "builder": { "model": "openai-codex/gpt-5.6-sol", "thinking": "xhigh" }
+    },
+    "workhorse": {
+      "architect": { "model": "claude-bridge/claude-sonnet-5", "thinking": "high" },
+      "builder": { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
+    }
+  },
+  "roles": {}
+}
+```
+
+Profile names are fixed. A profile must define both lanes with valid `provider/model` identities. Identical lanes are invalid. Shipped/project pairs must be cross-family. A known same-family explicit user override is accepted only with a prominent warning. There is no automatic model fallback.
+
+## Grok workhorse override
+
+Trusted global `~/.pi/agent/kor-pi.json` may fill the existing workhorse profile with Grok 4.5 and Terra:
+
+```json
+{
+  "version": 2,
+  "profiles": {
+    "workhorse": {
+      "architect": { "model": "xai/grok-4.5", "thinking": "high" },
+      "builder": { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
     }
   }
 }
 ```
 
-Rules:
+The registry ceiling for `xai/grok-4.5` is `high`; `xhigh` is rejected before a child starts. Grok does not create a third profile and is never selected automatically after Sonnet failure.
 
-- `version` is `1`.
-- `maxParallel` is an integer from 1 through 8.
-- `timeoutSeconds` is an integer from 60 through 7200; the shipped default is one hour.
-- `maxCorrections` is an integer from 0 through 5; the shipped default is 2.
-- Roles are exactly `scout`, `planner`, `builder`, `reviewer`, `documenter`, and `security-reviewer`.
-- Model names use `provider/model` syntax.
-- Thinking is `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`.
-- Tools are selected from Pi's built-in read/write/edit/shell/search tools.
-- Unknown fields and duplicate tools are rejected.
+## Selection precedence
 
-## Capability ceilings
+Profile selection, highest first:
 
-Trusted agent definitions establish maximum tools. Config may omit tools or specify a subset. It may never add a capability not present in that role's package definition.
+1. Current-session `/kor-profile`
+2. Startup `--kor-profile`
+3. `KOR_PI_PROFILE`
+4. Approved project `activeProfile`
+5. Global `activeProfile`
+6. Package `activeProfile` (`sota`)
 
-Examples:
+Pair values after profile selection, highest first:
 
-- Reducing reviewer to `read`, `grep`, `find`, and `ls` is valid.
-- Adding `write` to reviewer is rejected.
-- Adding `bash` to scout or planner is rejected.
-- A project agent with capabilities above the package role ceiling is rejected even after project approval.
+1. Session `/thinking` override (thinking only)
+2. Startup `--architect`, `--builder`, `--architect-thinking`, `--builder-thinking`
+3. Trusted global selected-profile values
+4. Package selected-profile values
 
-This is enforced before spawning a child. It is not left to role-prompt compliance.
+A run freezes its selected profile before the first child. Switching `/kor-profile` affects future runs and is rejected while a run is active. The source and effective pair are written to `routes.json`.
 
-## Project trust behavior
+## Role reductions
 
-Project agents and config are repository-controlled. Under `agentScope: "user"`, they are ignored. With `project` or `both` scope:
+Agent Markdown defines trusted capability ceilings and topology. Optional role config may only reduce tools or tune thinking:
 
-1. Pi must report the project as trusted.
-2. Interactive mode displays exact project agent/config paths and always asks for confirmation; no tool parameter can bypass it.
-3. Headless mode fails closed unless the user launched Pi with `KOR_PI_APPROVE_PROJECT_RESOURCES=1`.
-4. Strict schema and capability-ceiling validation still apply after approval.
+```json
+{
+  "version": 2,
+  "roles": {
+    "scout": {
+      "tools": ["read", "grep", "find", "ls"],
+      "thinking": { "architect": "medium", "builder": "medium", "reducer": "high" }
+    }
+  }
+}
+```
 
-Approval authorizes use of valid project routing; it does not bypass tool ceilings.
+`roles.*.model` is an error. Config cannot select topology, reducer, writer, lane, solo mode, or fusion-off behavior. Tool values must be a subset of package frontmatter. Unknown fields, tools, roles, profiles, thinking levels, malformed models, bad bounds, missing lanes, unknown families, and capability escalation fail closed.
 
-## Fusion routing
+## Provider families
 
-Standalone fusion resolves:
+Built-in mappings:
 
-- ARCHITECT from `roles.planner`
-- BUILDER from `roles.builder`
+- `claude-bridge`, `claude-agent-sdk`, `anthropic` → `anthropic`
+- `openai-codex`, `openai` → `openai`
+- `xai` → `xai`
 
-Explicit fusion model flags take highest precedence. Fusion thinking defaults to each route's thinking value unless explicitly overridden for the session.
+Trusted global config may map a custom proxy. Project config cannot alter family mappings.
 
-## Safe routing guidance
+## Project trust
 
-- Use fast models for reconnaissance and straightforward documentation.
-- Use independent model families for implementation and adversarial review where practical.
-- Keep a coding-specialized model on builder.
-- Do not add shell to scout/planner.
-- Reviewers retain shell only to execute non-destructive tests; shell is not a sandbox.
-- Reduce parallelism for strict provider limits.
-- Treat timeout as per child, not whole workflow.
+Project `.pi/kor-pi.json` is ignored under normal user scope. After Pi project trust and explicit approval, it can select `activeProfile`, reduce role tools, and lower thinking. It cannot define `profiles`, provider families, model identities, topology, writer/reducer lanes, or fusion semantics. Headless project resources require user-set `KOR_PI_APPROVE_PROJECT_RESOURCES=1`.
 
-`/kor-config` validates before atomically writing the global file with mode 0600. `/kor-routes` shows trusted resolved values. `/kor-doctor` checks schema, capability ceilings, trust source, providers, and models.
+## Migration
+
+Version 1 fails closed with an actionable `/kor-config --migrate` message. Migration is explicit and previewed. It maps old planner/builder routes to SOTA lanes, preserves valid role tool reductions, lists discarded scout/reviewer/security/documenter models, creates a mode-0600 timestamped backup, validates family diversity, and atomically replaces the global file after confirmation. Project migration still requires project trust. Restore the backup to roll back.
+
+`/kor-config` validates before an atomic mode-0600 write. `/kor-routes` shows one pair and six topologies. `/kor-doctor` reports active-profile failures as errors and inactive-profile availability problems as warnings.

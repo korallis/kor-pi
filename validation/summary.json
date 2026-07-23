@@ -1,0 +1,22 @@
+{
+  "evidenceVersion": 1,
+  "korPiVersion": "3.0.0",
+  "verifiedAt": "2026-07-23",
+  "automated": {
+    "npmTest": "PASS",
+    "behavioralTests": 27,
+    "rpcResources": 22
+  },
+  "live": {
+    "sotaOpinion": "/tmp/kor-pi-mrxguuct-209dec48-GZFE3B",
+    "sotaFusion": "/tmp/kor-pi-mrxgsez0-ada7e4e0-PM4imi",
+    "workhorseFusion": "/tmp/kor-pi-mrxgt7aj-1ed25734-ir47Si",
+    "grokFusion": "/tmp/kor-pi-mrxgtswe-214fab0a-jFh0Ul",
+    "scout": "/tmp/kor-pi-mrxgv5tl-f6a0c2ce-ZusOFc",
+    "review": "/tmp/kor-pi-mrxgwyzc-f849c90f-WyMHGm",
+    "parallel": "/tmp/kor-pi-mrxgzb6f-c73ba317-RsnSW3",
+    "debate": "/tmp/kor-pi-mrxh13u7-736b054a-CmhCax",
+    "coordinate": "/tmp/kor-pi-mrxhk9qj-9e743f1a-M9WI5H"
+  },
+  "result": "PASS"
+}

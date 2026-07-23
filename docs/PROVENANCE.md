@@ -1,10 +1,18 @@
-# Provenance and reuse
+# Provenance and compatibility
 
-`kor-pi` deliberately consolidates proven local workflows rather than inventing a new role taxonomy.
+kor-pi 3 is derived from [disler/fusion-harness](https://github.com/disler/fusion-harness) and the original local `~/fusion-harness` workflows. The canonical architecture was independently designed/reviewed by Claude Fable 5 and GPT-5.6 Sol, then fused into `docs/fusionspec.md`.
 
-- The six-role team starts from `/Users/leebarry/pi-workflows/.pi/agents/`: `scout.md`, `planner.md`, `builder.md`, `reviewer.md`, `documenter.md`, and `red-team.md`. The prompts were hardened with explicit evidence contracts, verdicts, write boundaries, and correction semantics. `red-team` is exposed as the clearer `security-reviewer` role while retaining its adversarial security purpose.
-- Team/chain concepts and configuration needs were informed by `/Users/leebarry/pi-workflows/extensions/agent-team.ts`, `agent-chain.ts`, `teams.yaml`, and `agent-chain.yaml`. The old `@mariozechner/*` runtime code was not copied because it targets an earlier Pi API.
-- The subprocess tool begins with Pi 0.81.1's official `examples/extensions/subagent` implementation and retains its single, parallel, chain, streaming, result rendering, project-agent confirmation, and usage accounting behavior. kor-pi adds package agents, merged routing, thinking levels, clean-room flags, explicit provider loading, configurable concurrency, and timeouts.
-- `extensions/fusion-harness/` is vendored from `/Users/leebarry/fusion-harness/extensions/fusion-harness/`. Its workflow and prompt assets are preserved; provider defaults/imports were adapted for the installed Pi and Claude Agent SDK environment, and two strict TypeScript annotations were added.
+Preserved fusion-harness contracts:
 
-This mapping should be updated when upstream local sources are refreshed.
+- Two independent ARCHITECT/BUILDER compute lanes
+- `/opinion`, `/fusion`, `/auto-validate`, `/system-prompt`, `/thinking`, `/fh-reset`
+- Fresh critical reduction with source attribution
+- Gate-first builder work and bounded correction
+- Clean-room provider-specific Pi children
+- Escape/process-tree cancellation
+- Complete private artifacts and usage evidence
+- Model/provider identity in route/session provenance
+
+kor-pi extends those contracts to six role topologies and deterministic `/parallel`, `/debate`, and `/coordinate` composition. Version 3 deliberately replaces v2 per-role model routing with whole-pair `sota`/`workhorse` profiles and one shared kernel.
+
+The Pi integration uses the official `@earendil-works/pi-*` 0.81.1 package API, one package bootstrap, extension commands, typed tools, project trust, model registry, and JSON/RPC discovery. No legacy `@mariozechner` imports remain.

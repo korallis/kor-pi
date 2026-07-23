@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0 — 2026-07-24
+
+- **Breaking routing/config change:** replaced version-1 role-owned models with version-2 whole-pair `sota` and `workhorse` profiles.
+- Added Fable 5/Sol SOTA and Sonnet 5/Terra workhorse pairs, plus validated Grok 4.5/Terra global workhorse override.
+- Replaced three extension entry points with one bootstrap and one kernel owning all physical model children, cancellation, budgets, gates, artifacts, and provenance.
+- Converted all six focused roles to fusion-native extension handlers with trusted topologies.
+- Added fresh attributed reducers, retry-once/fail-closed pair execution, and non-downgrading correctness/security envelopes.
+- Re-composed `/parallel`, `/debate`, and `/coordinate` from shared kernel primitives; preserved one-writer immutable-gate action.
+- Added `/kor-profile`, startup/environment profile selection, strict thinking ceilings, explicit v1 migration, profile-aware doctor output, and version-3 docs/tests/live evidence.
+- Removed exported focused prompt-template collisions and role/model routing.
+
 ## 2.0.0 — 2026-07-23
 
 - Replaced prompt-only `/coordinate`, `/parallel`, and `/debate` with deterministic extension-owned workflows.
