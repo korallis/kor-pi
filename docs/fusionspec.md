@@ -282,12 +282,12 @@ Builder is fusion-backed but not dual-writer: two models editing one tree is a w
 ### 9.4 Reviewer — `fused-review`
 
 1. Both lanes independently inspect the actual tree and run non-destructive checks.
-2. Each returns the strict review JSON contract.
+2. Each returns the strict review JSON contract: `verdict`, findings, non-empty string `evidence[]`, `requiredFixes[]`, and non-empty `residualRisk`. Missing or malformed evidence or residual risk fails closed before envelope construction.
 3. Parent code computes an authoritative envelope by unioning findings and selecting maximum severity.
 4. A fresh reducer deduplicates and explains without deleting provenance.
 5. Reducer prose cannot change the envelope's pass/fail result; the reducer may add findings or raise severity, never remove or downgrade.
 
-A FAIL, BLOCKER/HIGH, or unresolved required fix from either lane makes the envelope FAIL unless machine-verifiable evidence proves the finding factually invalid; that resolution remains in provenance.
+A FAIL, BLOCKER/HIGH, unresolved required fix, empty evidence, or empty residual-risk assessment from either lane makes the envelope FAIL (or prevents a passing envelope) unless machine-verifiable evidence proves a finding factually invalid; that resolution remains in provenance. `reviewPassed` accepts only PASS/PASS WITH NOTES with non-empty evidence, non-empty residual risk, and no unresolved required fixes.
 
 ### 9.5 Security reviewer — `fused-review`
 
@@ -349,7 +349,7 @@ Kernel composition, in order:
 12. final unchanged gate and repository validation
 13. structured summary
 
-Success requires: final gate exit 0; correctness envelope PASS/PASS WITH NOTES; security envelope PASS/PASS WITH NOTES; no unresolved required fix; documentation success when in scope; final repository validation success.
+Success requires: final gate exit 0; correctness and security envelopes each PASS/PASS WITH NOTES with non-empty evidence and non-empty residual-risk assessment; no unresolved required fix; documentation success when in scope; final repository validation success. `coordinateCompletionSatisfied` fails closed if either review lacks evidence-bearing pass criteria.
 
 ### 10.7 `/team`
 
@@ -387,7 +387,7 @@ Each `provenance.json` records: worker/reducer artifact paths and hashes; comple
 - Team and focused commands use fresh run-scoped sessions; the BUILDER writer session persists only within one run's correction rounds; reducers and judges are always fresh.
 - Standalone harness sessions remain persistent, keyed by canonical repository, role, lane, complete `provider/model` identity, and profile. A profile or model switch never replays another model's transcript.
 - Provider-extension discovery lives only in the kernel. Clean-room children retain `--no-skills --no-extensions --no-context-files`; the kernel restores only the selected provider extension. `claude-bridge` and `claude-agent-sdk` both remain supported provider routes.
-- Escape, session shutdown, timeout, budget exhaustion, and explicit cancellation terminate every active process group and descendant.
+- On POSIX, Escape, session shutdown, timeout, budget exhaustion, explicit cancellation, and normal parent completion (lane/process finish after successful or failed child exit) terminate every active process group and descendant so residual background tool children cannot survive. Windows receives best-effort direct-child termination; use OS isolation when descendant containment is required there.
 
 ## 13. Trust and security
 
