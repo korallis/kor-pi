@@ -1,0 +1,72 @@
+{
+  "name": "kor-pi",
+  "version": "2.0.0",
+  "description": "A global Pi package for methodical multi-model software delivery with six isolated specialist agents and fusion workflows.",
+  "type": "module",
+  "license": "MIT",
+  "private": false,
+  "keywords": [
+    "pi-package",
+    "coding-agent",
+    "multi-agent",
+    "subagents",
+    "workflow"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "agents",
+    "config",
+    "docs",
+    "extensions",
+    "prompts",
+    "scripts",
+    "skills",
+    "README.md",
+    "LICENSE",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "tsconfig.json"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "validate": "node scripts/validate.mjs",
+    "smoke": "node scripts/smoke-rpc.mjs",
+    "behavioral": "node --test tests/*.test.mjs",
+    "integration:evidence": "node scripts/create-integration-evidence.mjs",
+    "test": "npm run typecheck && npm run validate && npm run behavioral && npm run smoke",
+    "install:global": "bash scripts/install.sh",
+    "uninstall:global": "bash scripts/uninstall.sh"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/fusion-harness/fusion-harness.ts",
+      "./extensions/team/index.ts",
+      "./extensions/kor-status.ts"
+    ],
+    "prompts": [
+      "./prompts/scout.md",
+      "./prompts/plan.md",
+      "./prompts/build.md",
+      "./prompts/review.md",
+      "./prompts/security.md",
+      "./prompts/document.md",
+      "./prompts/team.md"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "0.81.1",
+    "@earendil-works/pi-ai": "0.81.1",
+    "@earendil-works/pi-coding-agent": "0.81.1",
+    "@earendil-works/pi-tui": "0.81.1",
+    "typebox": "1.1.38"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.0",
+    "typescript": "^5.9.3"
+  }
+}
