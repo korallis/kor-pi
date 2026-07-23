@@ -16,14 +16,17 @@ function frontmatter(relative) {
 }
 
 const pkg = JSON.parse(text("package.json"));
-check("package manifest", pkg.name === "kor-pi" && pkg.version === "3.0.0");
+check("package manifest", pkg.name === "kor-pi" && pkg.version === "3.0.1");
+const routeEvidence = JSON.parse(text("validation/routes.json"));
+const summaryEvidence = JSON.parse(text("validation/summary.json"));
+check("evidence version matches package", routeEvidence.korPiVersion === pkg.version && summaryEvidence.korPiVersion === pkg.version);
 check("single bootstrap extension", JSON.stringify(pkg.pi?.extensions) === JSON.stringify(["./extensions/kor-pi.ts"]));
 check("focused prompt collisions removed", !pkg.pi?.prompts, "focused roles are extension handlers");
 const config = JSON.parse(text("config/defaults.json"));
 check("schema version 2", config.version === 2 && config.activeProfile === "sota");
 check("exactly two profiles", JSON.stringify(Object.keys(config.profiles).sort()) === JSON.stringify(["sota", "workhorse"]));
-check("SOTA pair", config.profiles.sota.architect.model === "claude-bridge/claude-fable-5" && config.profiles.sota.builder.model === "openai-codex/gpt-5.6-sol");
-check("workhorse pair", config.profiles.workhorse.architect.model === "claude-bridge/claude-sonnet-5" && config.profiles.workhorse.builder.model === "openai-codex/gpt-5.6-terra");
+check("SOTA pair", config.profiles.sota.architect.model === "claude-agent-sdk/claude-fable-5" && config.profiles.sota.builder.model === "openai-codex/gpt-5.6-sol");
+check("workhorse pair", config.profiles.workhorse.architect.model === "xai/grok-4.5" && config.profiles.workhorse.builder.model === "openai-codex/gpt-5.6-terra");
 check("no role model routing", Object.values(config.roles).every((role) => !Object.hasOwn(role, "model")) && !JSON.stringify(config).toLowerCase().includes("haiku"));
 for (const role of roles) {
   const fm = frontmatter(`agents/${role}.md`);

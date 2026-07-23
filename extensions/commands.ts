@@ -24,6 +24,7 @@ import {
   PASSING_VERDICTS,
   READ_ONLY_TOOLS,
   mapWithConcurrencyLimit,
+  providerExtensionPath,
   reviewPassed,
   runUvGate,
   writeArtifact,
@@ -165,7 +166,7 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
           const profile = loaded.config.profiles[profileName];
           for (const lane of ["architect", "builder"] as const) {
             const route = profile[lane]; const [provider, id] = route.model.split("/", 2);
-            const providerPath = provider === "claude-bridge" ? path.join(getAgentDir(), "npm", "node_modules", "pi-claude-bridge", "src", "index.ts") : undefined;
+            const providerPath = providerExtensionPath(provider);
             const available = Boolean(ctx.modelRegistry.find(provider, id)) || Boolean(providerPath && fs.existsSync(providerPath));
             const severity = profileName === resolved.name ? (available ? "PASS" : "FAIL") : (available ? "PASS" : "WARN");
             lines.push(`${severity} ${profileName}/${lane}: ${route.model}:${route.thinking}`);

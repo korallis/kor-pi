@@ -8,7 +8,7 @@
   "profiles": {
     "sota": {
       "architect": {
-        "model": "claude-bridge/claude-fable-5",
+        "model": "claude-agent-sdk/claude-fable-5",
         "thinking": "xhigh"
       },
       "builder": {
@@ -18,7 +18,7 @@
     },
     "workhorse": {
       "architect": {
-        "model": "claude-bridge/claude-sonnet-5",
+        "model": "xai/grok-4.5",
         "thinking": "high"
       },
       "builder": {

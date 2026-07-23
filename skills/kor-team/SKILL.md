@@ -9,7 +9,7 @@ Use extension-owned kor commands when work needs multi-model judgment. Raw host 
 ## Profiles
 
 - `sota`: Fable 5 ARCHITECT + GPT-5.6 Sol BUILDER
-- `workhorse`: Sonnet 5 ARCHITECT + GPT-5.6 Terra BUILDER (trusted global config may use Grok 4.5 + Terra)
+- `workhorse`: Grok 4.5 ARCHITECT + GPT-5.6 Terra BUILDER
 
 Use `/kor-profile` to inspect and `/kor-profile sota|workhorse` to switch all future kor runs. A profile switch changes compute everywhere, not team roles or safety.
 

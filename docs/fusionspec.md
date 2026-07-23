@@ -35,13 +35,12 @@ A focused `/scout`, `/review`, or `/document` receives one model's context windo
 
 | Identity | Status |
 |---|---|
-| `claude-bridge/claude-fable-5` | Available with the Claude bridge extension loaded; proven live by run `/tmp/fusion-harness-CIaCrf/summary.json` |
-| `claude-bridge/claude-sonnet-5` | Available with the bridge loaded |
-| `claude-agent-sdk/claude-fable-5`, `claude-agent-sdk/claude-sonnet-5` | Available; valid user overrides |
+| `claude-agent-sdk/claude-fable-5` | Available in the active local Pi registry through the globally installed `claude-agent-sdk-pi` package |
+| `claude-bridge` provider routes | Supported only when the optional Claude bridge extension is explicitly installed and loaded; not used by shipped profiles |
 | `openai-codex/gpt-5.6-sol`, `openai-codex/gpt-5.6-terra` | Available |
 | `xai/grok-4.5` | Available. **Correct identity uses a dot (`grok-4.5`), not a dash.** Registry metadata caps its thinking at `high` (no `xhigh` mapping). |
 
-Shipped profiles use `claude-bridge` for the Anthropic lane to preserve the source fusion-harness recipes; `claude-agent-sdk` remains a valid user override. Model availability stays a runtime concern verified by `/kor-doctor`; the schema never assumes a locally observed provider is installed everywhere.
+Shipped profiles use `claude-agent-sdk` for the Anthropic lane because `claude-agent-sdk-pi` is the globally configured provider in the target Pi installation. `claude-bridge` remains an optional supported override. Model availability stays a runtime concern verified by `/kor-doctor`; the schema never assumes a locally observed provider is installed everywhere.
 
 ## 2. Final decision
 
@@ -68,12 +67,12 @@ The selected profile changes only model identities and default thinking. It neve
 | Pair scope | Per-role fusion pairs (run-CIaCrf architect draft) | One global pair; roles are contracts | **One global pair.** Per-role model choice is exactly how same-family drift crept in. Per-role expressiveness survives as trusted *topologies* (package metadata), not model config. |
 | Cheap roles | Haiku singles for scout/documenter | Every role fused | **Every role fused.** Cost control moves to the profile switch, applied uniformly — never per-role model demotions. |
 | Tiers | "No workhorse/SOTA tiers" (prior draft non-goal) | Named operating options required | **Overridden by the explicit user requirement — precisely.** Per-ROLE tier tables stay banned; whole-pair **profiles** are in (§5). |
-| Profile count | Three named presets incl. `workhorse-grok` | Two profiles; Grok = workhorse override | **Two profiles.** The requirement is "two options"; Grok 4.5/Terra is a documented, validated *fill* for `workhorse` (§5.2), not a third profile and never an automatic failover. |
+| Profile count | Three named presets incl. `workhorse-grok` | Two profiles | **Two profiles.** The requirement is "two options"; Grok 4.5/Terra is the shipped `workhorse` pair (§5.2), not a third profile and never an automatic failover. |
 | Grok identity | `grok-4-5` | `grok-4.5` | **`xai/grok-4.5`** — registry-verified. |
 | Worker failure | Degrade to survivor, `degraded: true` | Fail closed | **Both, by topology.** Verdict-bearing topologies fail closed after **one kernel-level retry** of the failed worker; comparison-only surfaces (`/opinion`) may render the surviving lane but the command is marked partial/failed, never successful. |
 | Cost/solo switch | `fusionRoles: off` / `--solo` | None public | **Rejected.** The public cheap path is `workhorse`. Single-lane execution is an internal diagnostic, never host-facing. A command that promises fusion must not quietly become a single-model result. |
-| Workhorse thinking | `high` | `medium` | **`high`.** It is the maximum the Grok fill supports, keeps fused judgment trustworthy, and per-role thinking reductions already provide the cheap path for scout/documenter. |
-| `/kor-doctor` on inactive profiles | Hard-fail only the active profile's providers | Validate both profiles | **Active = error, inactive = warning.** An uninstalled Grok provider never blocks `sota` users. |
+| Workhorse thinking | `high` | `medium` | **`high`.** It is the maximum Grok 4.5 supports, keeps fused judgment trustworthy, and per-role thinking reductions already provide the cheap path for scout/documenter. |
+| `/kor-doctor` on inactive profiles | Hard-fail only the active profile's providers | Validate both profiles | **Active = error, inactive = warning.** An unavailable workhorse provider never blocks `sota` users. |
 | Configuration format | — | JSON only | **JSON.** No YAML, `teams.yaml`, per-role models, or `/route`. |
 
 ## 4. Non-negotiable invariants
@@ -100,32 +99,18 @@ The selected profile changes only model identities and default thinking. It neve
 
 | Profile | ARCHITECT lane | BUILDER lane | Default thinking | Intended use |
 |---|---|---|---|---|
-| `sota` | `claude-bridge/claude-fable-5` | `openai-codex/gpt-5.6-sol` | `xhigh` / `xhigh` | Highest-quality planning, implementation, review, release validation — the source harness pair |
-| `workhorse` | `claude-bridge/claude-sonnet-5` | `openai-codex/gpt-5.6-terra` | `high` / `high` | Routine development, iteration speed, lower compute |
+| `sota` | `claude-agent-sdk/claude-fable-5` | `openai-codex/gpt-5.6-sol` | `xhigh` / `xhigh` | Highest-quality planning, implementation, review, release validation |
+| `workhorse` | `xai/grok-4.5` | `openai-codex/gpt-5.6-terra` | `high` / `high` | Routine development, iteration speed, lower compute |
 
 Shipped active profile: `sota`. "Workhorse" describes operational intent, not a hard-coded price claim; `/kor-doctor` reports registry metadata and availability without asserting unverified cost figures.
 
-### 5.2 Grok workhorse option
+### 5.2 Grok workhorse profile
 
-Grok 4.5/Terra is supported by overriding the `workhorse` profile in trusted global config:
-
-```json
-{
-  "version": 2,
-  "profiles": {
-    "workhorse": {
-      "architect": { "model": "xai/grok-4.5", "thinking": "high" },
-      "builder":   { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
-    }
-  }
-}
-```
-
-This remains the `workhorse` option — it does not create a third profile. No runtime automatically switches Sonnet to Grok after a failure: automatic fallback would change provenance and cross-family independence mid-run. The user configures or selects the intended pair before a run. Note: `xai/grok-4.5` supports thinking up to `high` (registry-verified); `xhigh` on that lane is a validation error.
+The shipped `workhorse` pair is `xai/grok-4.5` plus `openai-codex/gpt-5.6-terra`. This remains one of exactly two profiles and is never selected automatically after a SOTA failure: automatic fallback would change provenance and cross-family independence mid-run. The user selects the intended profile before a run. `xai/grok-4.5` supports thinking up to `high` (registry-verified); `xhigh` on that lane is a validation error.
 
 ### 5.3 Why profiles, not tiers
 
-A per-role tier table re-introduces per-role model selection — the exact defect being removed. A profile swaps the *entire pair atomically*, preserving every invariant (cross-family, one writer, both-lanes-everywhere, model-keyed sessions) at any price point. `sota` for production judgment; `workhorse` for iteration economics; the Grok fill when a third family's blind-spot profile is wanted.
+A per-role tier table re-introduces per-role model selection — the exact defect being removed. A profile swaps the *entire pair atomically*, preserving every invariant (cross-family, one writer, both-lanes-everywhere, model-keyed sessions) at any price point. `sota` for production judgment and `workhorse` for iteration economics with a distinct Grok/OpenAI cross-family pair.
 
 ### 5.4 Configurability contract
 
@@ -150,11 +135,11 @@ A per-role tier table re-introduces per-role model selection — the exact defec
   "maxCorrections": 2,
   "profiles": {
     "sota": {
-      "architect": { "model": "claude-bridge/claude-fable-5", "thinking": "xhigh" },
+      "architect": { "model": "claude-agent-sdk/claude-fable-5", "thinking": "xhigh" },
       "builder":   { "model": "openai-codex/gpt-5.6-sol", "thinking": "xhigh" }
     },
     "workhorse": {
-      "architect": { "model": "claude-bridge/claude-sonnet-5", "thinking": "high" },
+      "architect": { "model": "xai/grok-4.5", "thinking": "high" },
       "builder":   { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
     }
   },
@@ -435,7 +420,7 @@ Project migration still requires project trust/approval and cannot migrate role 
 
 **Phase A — Freeze existing compatibility traces.** Capture mocked traces for standalone commands, deterministic workflows, sessions, artifacts, usage, failures, cancellation; add a static rule forbidding child spawning outside the future kernel. *Gate:* all existing behavior observable before refactoring; direct spawn locations enumerated.
 
-**Phase B — Introduce version-2 profiles.** Strict schema, trusted family registry, profile resolver, selection precedence, migration, status commands; `sota` and `workhorse` defaults plus the documented Grok override; remove role-level models from config types, defaults, frontmatter. *Gate:* changing one selected-profile lane changes every mocked command trace; invalid/same-family pairs fail before spawn.
+**Phase B — Introduce version-2 profiles.** Strict schema, trusted family registry, profile resolver, selection precedence, migration, status commands; `sota` and Grok-based `workhorse` defaults; remove role-level models from config types, defaults, frontmatter. *Gate:* changing one selected-profile lane changes every mocked command trace; invalid/same-family pairs fail before spawn.
 
 **Phase C — Extract one kernel and bootstrap.** Move every spawn path, provider restoration, session operation, fusion reducer, gate operation, budget, cancellation, artifact write, and usage aggregation into the kernel; export one package bootstrap; convert the standalone fusion harness to an adapter without UI drift. *Gate:* no production spawn outside the kernel; standalone compatibility traces pass.
 
@@ -450,8 +435,8 @@ Project migration still requires project trust/approval and cannot migrate role 
 ### 16.1 Static configuration
 
 - `config/defaults.json` is version 2 with `activeProfile: "sota"` and exactly the `sota` and `workhorse` profiles.
-- SOTA resolves Fable 5/Sol at xhigh; workhorse resolves Sonnet 5/Terra at high.
-- A validated global override changes workhorse to Grok 4.5/Terra and passes doctor/model discovery.
+- SOTA resolves Claude Agent SDK Fable 5/Sol at xhigh; workhorse resolves Grok 4.5/Terra at high.
+- Both shipped profiles pass doctor/model discovery.
 - No `roles.*.model` field exists in config, types, role frontmatter, status output, or docs examples; no default Haiku route remains.
 - No YAML routing, `teams.yaml`, `/route`, solo switch, fusion-off switch, or automatic fallback exists.
 
@@ -505,8 +490,7 @@ Record artifact paths and summaries for:
 
 1. SOTA `/opinion` proving Fable/Sol independent workers.
 2. SOTA `/fusion` proving a fresh attributed merge.
-3. Workhorse `/fusion` proving Sonnet/Terra.
-4. Workhorse-override `/fusion` proving Grok 4.5/Terra.
+3. Workhorse `/fusion` proving Grok 4.5/Terra.
 5. Focused `/scout` proving two workers plus reducer.
 6. Focused `/review` proving a non-downgrading dual review.
 7. Two-round `/debate` proving fused positions and a fused fresh judge.
@@ -516,7 +500,7 @@ Record artifact paths and summaries for:
 11. Escape cancellation proving no descendant survives.
 12. Global installation and command discovery from an unrelated directory.
 
-At least the SOTA and default workhorse pairs receive real live calls; Grok/Terra receives doctor discovery plus a live `/fusion`. No profile is documented as supported solely from static config.
+Both SOTA and workhorse pairs receive real live calls. No profile is documented as supported solely from static config.
 
 Final release gate:
 
@@ -534,7 +518,7 @@ HEAD pushed to origin
 
 - README leads with the two-lane fusion architecture and the two profiles, not a six-role/model table, and states that raw host chat is not automatically fused — kor commands are.
 - `docs/ARCHITECTURE.md`: one bootstrap, kernel/adapters, topologies.
-- `docs/CONFIGURATION.md`: version 2, both profiles, Grok override, precedence, migration.
+- `docs/CONFIGURATION.md`: version 2, both profiles, Grok workhorse, precedence, migration.
 - `docs/SECURITY.md`: family independence, one writer, immutable gate, review envelopes, project restrictions, shell-is-not-a-sandbox.
 - `docs/TESTING.md`: every mocked trace and live profile run.
 - `docs/PROVENANCE.md`: credits fusion-harness and lists preserved compatibility contracts.
@@ -550,7 +534,7 @@ No third active compute lane; no third named profile; no role-owned models or pe
 kor-pi 3.0 is a configurable two-model fusion harness with six specialist role contracts.
 
 - **SOTA:** Fable 5 + GPT-5.6 Sol at xhigh.
-- **Workhorse:** Sonnet 5 + GPT-5.6 Terra at high, configurable to Grok 4.5 + Terra.
+- **Workhorse:** Grok 4.5 + GPT-5.6 Terra at high.
 - **Judgment:** two independent workers plus a fresh attributed reducer — AND, not OR.
 - **Action:** one gated writer governed by fused planning and immutable validation.
 - **Safety:** deterministic envelopes, explicit trust, bounded calls, complete provenance, fail-closed execution.

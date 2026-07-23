@@ -1,9 +1,14 @@
 # Changelog
 
+## 3.0.1 — 2026-07-24
+
+- Corrected shipped provider routing to match the active Pi registry: SOTA now uses `claude-agent-sdk/claude-fable-5`, and workhorse uses `xai/grok-4.5` with Terra.
+- Updated validation, regression tests, evidence metadata, installation requirements, and routing documentation.
+
 ## 3.0.0 — 2026-07-24
 
 - **Breaking routing/config change:** replaced version-1 role-owned models with version-2 whole-pair `sota` and `workhorse` profiles.
-- Added Fable 5/Sol SOTA and Sonnet 5/Terra workhorse pairs, plus validated Grok 4.5/Terra global workhorse override.
+- Added Fable 5/Sol SOTA and Sonnet 5/Terra workhorse pairs, plus a validated Grok 4.5/Terra global workhorse override.
 - Replaced three extension entry points with one bootstrap and one kernel owning all physical model children, cancellation, budgets, gates, artifacts, and provenance.
 - Converted all six focused roles to fusion-native extension handlers with trusted topologies.
 - Added fresh attributed reducers, retry-once/fail-closed pair execution, and non-downgrading correctness/security envelopes.

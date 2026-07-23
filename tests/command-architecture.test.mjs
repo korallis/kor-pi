@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { providerExtensionPath } from "../extensions/kernel/index.ts";
 
 const commands = await readFile(new URL("../extensions/commands.ts", import.meta.url), "utf8");
 const bootstrap = await readFile(new URL("../extensions/kor-pi.ts", import.meta.url), "utf8");
@@ -21,6 +22,13 @@ test("fusion kernel owns child creation, retry, call budget, writer lock, and en
   assert.match(kernel, /concurrent writer overlap rejected/);
   assert.match(kernel, /authoritativeEnvelope/);
   assert.doesNotMatch(commands, /node:child_process/);
+});
+
+test("doctor and kernel share provider extension discovery", () => {
+  assert.match(providerExtensionPath("claude-agent-sdk"), /claude-agent-sdk-pi\/index\.ts$/);
+  assert.match(providerExtensionPath("claude-bridge"), /pi-claude-bridge\/src\/index\.ts$/);
+  assert.equal(providerExtensionPath("xai"), undefined);
+  assert.match(commands, /providerExtensionPath\(provider\)/);
 });
 
 test("coordinate orders gate before reviews and documenter after passing envelopes", () => {

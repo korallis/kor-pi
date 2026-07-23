@@ -14,11 +14,11 @@ kor-pi has two whole-pair profiles. Profiles select compute; roles remain model-
   "maxCorrections": 2,
   "profiles": {
     "sota": {
-      "architect": { "model": "claude-bridge/claude-fable-5", "thinking": "xhigh" },
+      "architect": { "model": "claude-agent-sdk/claude-fable-5", "thinking": "xhigh" },
       "builder": { "model": "openai-codex/gpt-5.6-sol", "thinking": "xhigh" }
     },
     "workhorse": {
-      "architect": { "model": "claude-bridge/claude-sonnet-5", "thinking": "high" },
+      "architect": { "model": "xai/grok-4.5", "thinking": "high" },
       "builder": { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
     }
   },
@@ -28,23 +28,9 @@ kor-pi has two whole-pair profiles. Profiles select compute; roles remain model-
 
 Profile names are fixed. A profile must define both lanes with valid `provider/model` identities. Identical lanes are invalid. Shipped/project pairs must be cross-family. A known same-family explicit user override is accepted only with a prominent warning. There is no automatic model fallback.
 
-## Grok workhorse override
+## Grok workhorse profile
 
-Trusted global `~/.pi/agent/kor-pi.json` may fill the existing workhorse profile with Grok 4.5 and Terra:
-
-```json
-{
-  "version": 2,
-  "profiles": {
-    "workhorse": {
-      "architect": { "model": "xai/grok-4.5", "thinking": "high" },
-      "builder": { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
-    }
-  }
-}
-```
-
-The registry ceiling for `xai/grok-4.5` is `high`; `xhigh` is rejected before a child starts. Grok does not create a third profile and is never selected automatically after Sonnet failure.
+The shipped workhorse profile uses `xai/grok-4.5` with `openai-codex/gpt-5.6-terra`. The registry ceiling for Grok 4.5 is `high`; `xhigh` is rejected before a child starts. Workhorse remains one of exactly two profiles and is never selected automatically after a SOTA failure.
 
 ## Selection precedence
 

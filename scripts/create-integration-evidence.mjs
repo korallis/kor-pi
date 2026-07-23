@@ -11,7 +11,7 @@ for (const profile of ["sota", "workhorse", "failure-retry"]) {
   const routes = {
     version: 2, profile: profile === "workhorse" ? "workhorse" : "sota",
     lanes: {
-      architect: { model: profile === "workhorse" ? "claude-bridge/claude-sonnet-5" : "claude-bridge/claude-fable-5", family: "anthropic" },
+      architect: { model: profile === "workhorse" ? "xai/grok-4.5" : "claude-agent-sdk/claude-fable-5", family: profile === "workhorse" ? "xai" : "anthropic" },
       builder: { model: profile === "workhorse" ? "openai-codex/gpt-5.6-terra" : "openai-codex/gpt-5.6-sol", family: "openai" },
     },
   };

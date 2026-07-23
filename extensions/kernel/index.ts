@@ -96,6 +96,9 @@ const PROVIDER_EXTENSIONS: Record<string, string> = {
   "claude-bridge": path.join(getAgentDir(), "npm", "node_modules", "pi-claude-bridge", "src", "index.ts"),
   "claude-agent-sdk": path.join(getAgentDir(), "npm", "node_modules", "claude-agent-sdk-pi", "index.ts"),
 };
+export function providerExtensionPath(provider: string): string | undefined {
+  return PROVIDER_EXTENSIONS[provider];
+}
 
 export class Semaphore {
   private active = 0;
