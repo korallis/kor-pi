@@ -39,17 +39,17 @@ The provider-free suite uses recorded/fake Pi JSONL streams containing `message_
 
 Real `/tmp/kor-pi-*` runs listed below remain valid execution evidence. New runs record `{ "ui": { "mode": "full", "deck": "kor-mission-deck" } }` in `routes.json`; Mission Deck itself writes nothing and persists no streamed thinking. Global RPC smoke verifies that default Deck registration does not corrupt JSON/RPC and that `/kor-ui` is discoverable from the single bootstrap.
 
-Verified end to end at `2026-07-23T15:31:53Z`:
+Verified end to end at `2026-07-23T15:31:53Z` (Mission Deck QA under the then-current npm release gate; see [`validation/mission-deck-qa.md`](../validation/mission-deck-qa.md)):
 
-- `bun run test`: behavioral tests plus typecheck, static validation, and 23-resource RPC smoke PASS.
-- `bun pm pack --dry-run`: PASS; all five `extensions/tui/*.ts` modules included.
-- `bun audit`: 0 vulnerabilities.
-- `bun run install:global`: PASS; settings records `/Users/leebarry/Projects/kor-pi`.
+- Full package suite: typecheck, static validation, behavioral tests, and 23-resource RPC smoke PASS.
+- Package dry-run: PASS; all five `extensions/tui/*.ts` modules included.
+- Production audit: 0 high-or-above vulnerabilities.
+- Global install: PASS; settings records `/Users/leebarry/Projects/kor-pi`.
 - Unrelated-CWD global RPC: `/kor-ui compact` and `/kor-doctor` PASS with no extension errors.
 - Real pseudo-terminal startup: `/tmp/kor-mission-deck-tui.log` contains the default `KOR · sota · ready` footer and exits cleanly with no stderr.
 - Deterministic artifact evidence: `/tmp/kor-pi-integrated-sota-mrxo4rzr`, `/tmp/kor-pi-integrated-workhorse-mrxo4rzt`, and `/tmp/kor-pi-integrated-failure-retry-mrxo4rzu`.
 
-Reproduction:
+Current reproduction uses the Bun release gate:
 
 ```bash
 bun run test
@@ -106,7 +106,7 @@ Deterministic integration evidence preserves a successful SOTA fixture, workhors
 
 ## Global install and discovery
 
-The package registration is the absolute checkout `/Users/leebarry/Projects/kor-pi`. RPC smoke starts Pi with `--no-extensions`, explicitly loads only `extensions/kor-pi.ts`, and discovers all 21 extension commands plus `skill:kor-team` (22 resources total). `/kor-doctor` checks active-profile models as errors and inactive profiles as warnings. Discovery works from unrelated directories because registration is absolute.
+The package registration is the absolute checkout `/Users/leebarry/Projects/kor-pi`. RPC smoke starts Pi with `--no-extensions`, explicitly loads only `extensions/kor-pi.ts` plus the package skill path, and discovers **23 commands/resources** from one bootstrap (including `/kor-ui` and `skill:kor-team`). `/kor-doctor` checks active-profile models as errors and inactive profiles as warnings. Discovery works from unrelated directories because registration is absolute.
 
 ## Evidence handling
 

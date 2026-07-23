@@ -39,7 +39,7 @@ ARCHITECT designs executable acceptance criteria before mutation. Parent code wr
 
 ### Fused review
 
-Both lanes inspect independently and emit strict JSON. Parent code unions findings and required fixes into an authoritative envelope. Either FAIL, any BLOCKER/HIGH, or any unresolved required fix makes the envelope FAIL. Reducer prose cannot downgrade it.
+Both lanes inspect independently and emit strict JSON with non-empty observed evidence and residual-risk assessment. Parent code unions findings and required fixes into an authoritative envelope. Either FAIL, any BLOCKER/HIGH, any unresolved required fix, or missing evidence/residual risk makes the envelope FAIL. Reducer prose cannot downgrade it.
 
 ### Fused documentation
 

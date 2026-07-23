@@ -26,7 +26,7 @@ Use `/coordinate <task>` for significant implementation:
 7. Both lanes assess documentation; a fresh reducer plans it; one documentation writer applies it only after gate/reviews pass.
 8. Final unchanged gate, repository validation, provenance, calls ledger, and `summary.json` establish completion.
 
-`PASS` and `PASS WITH NOTES` are accepted only with no unresolved fix. Worker failure retries exactly once and then fails closed. Malformed evidence, a BLOCKER/HIGH, reducer failure, gate failure, budget/correction exhaustion, or cancellation cannot become fused success.
+`PASS` and `PASS WITH NOTES` require non-empty evidence, non-empty residual risk, and no unresolved fix. Worker failure retries exactly once and then fails closed. Malformed or empty evidence, a BLOCKER/HIGH, reducer failure, gate failure, budget/correction exhaustion, or cancellation cannot become fused success.
 
 ## Other compositions
 

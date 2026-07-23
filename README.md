@@ -76,7 +76,7 @@ Harness compatibility and deterministic workflows:
 /team
 ```
 
-`/coordinate` is kernel-composed: fused scout → fused planner → immutable RED gate → one writer → unchanged gate → correctness/security dual reviews → bounded corrections → fused documentation assessment → one documentation writer → final unchanged gate. Success requires gate exit 0, both authoritative envelopes `PASS` or `PASS WITH NOTES`, no unresolved fix, and successful documentation.
+`/coordinate` is kernel-composed: fused scout → fused planner → immutable RED gate → one writer → unchanged gate → correctness/security dual reviews → bounded corrections → fused documentation assessment → one documentation writer → final unchanged gate. Success requires gate exit 0, both authoritative envelopes `PASS` or `PASS WITH NOTES` with non-empty evidence and residual-risk assessment, no unresolved fix, and successful documentation.
 
 The typed `subagent` tool returns fused logical roles in single, parallel, and chain modes. It exposes no lane/model/topology bypass.
 
