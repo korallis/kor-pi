@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { coordinateCompletionSatisfied } from "../extensions/commands.ts";
 
 const source = await readFile(new URL("../extensions/commands.ts", import.meta.url), "utf8");
 
@@ -10,8 +11,16 @@ test("coordinate uses one shared correction cap for gate and review failures", (
   assert.match(source, /gate-review-correction/);
 });
 
-test("coordinate completion accepts PASS WITH NOTES and skips documenter on failure", () => {
-  assert.match(source, /PASSING_VERDICTS/);
-  assert.match(source, /reviewPassed\(correctness\.envelope\)/);
+test("coordinate completion executes a fail-closed gate, review, evidence, and documentation matrix", () => {
+  const envelope = (overrides = {}) => ({
+    verdict: "PASS WITH NOTES", findings: [], evidence: ["bun run test passed"], requiredFixes: [], residualRisk: "low", laneVerdicts: { architect: "PASS", builder: "PASS WITH NOTES" }, authoritative: true, ...overrides,
+  });
+  assert.equal(coordinateCompletionSatisfied(true, envelope(), envelope(), true), true);
+  assert.equal(coordinateCompletionSatisfied(false, envelope(), envelope(), true), false);
+  assert.equal(coordinateCompletionSatisfied(true, envelope({ verdict: "FAIL" }), envelope(), true), false);
+  assert.equal(coordinateCompletionSatisfied(true, envelope({ requiredFixes: ["fix auth"] }), envelope(), true), false);
+  assert.equal(coordinateCompletionSatisfied(true, envelope({ evidence: [] }), envelope(), true), false);
+  assert.equal(coordinateCompletionSatisfied(true, envelope(), envelope(), false), false);
+  assert.match(source, /immutable gate failed; reviews and documentation skipped/);
   assert.match(source, /documentation: "skipped unless prior stages passed"/);
 });

@@ -53,9 +53,9 @@ async function coordinate() {
     ]);
     if (!reviewPassed(correctness.envelope) || !reviewPassed(security.envelope)) throw new Error(`live review failed: ${correctness.envelope.verdict}/${security.envelope.verdict}`);
     await kernel.runFusedDocumentation(run, task, `correctness=${correctness.envelope.verdict}; security=${security.envelope.verdict}`, { path: gate.path, digest: gate.digest });
-    const tests = await runProcess("npm", ["test"], { cwd: toy, timeoutMs: 120000 });
+    const tests = await runProcess("bun", ["run", "test"], { cwd: toy, timeoutMs: 120000 });
     await writeArtifact(run, "repository-validation.txt", `exit ${tests.code}\n${tests.stdout}${tests.stderr}`);
-    if (tests.code !== 0) throw new Error("toy npm test failed");
+    if (tests.code !== 0) throw new Error("toy bun run test failed");
     await kernel.finalize(run, true, { live: true, toy, gateExitCode: gate.final.code, correctness: correctness.envelope.verdict, security: security.envelope.verdict, documentation: "completed" });
     console.log(`[LIVE PASS] coordinate — ${run.dir} — toy=${toy}`);
   } catch (error) { await kernel.finalize(run, false, { live: true, toy, error: error instanceof Error ? error.message : String(error) }); console.error(`[LIVE FAIL] coordinate — ${run.dir}`); throw error; }

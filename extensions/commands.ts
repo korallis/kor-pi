@@ -30,6 +30,7 @@ import {
   writeArtifact,
   writeJson,
   type FusedResult,
+  type ReviewEnvelope,
   type ReviewResult,
   type RunContext,
 } from "./kernel/index.ts";
@@ -77,6 +78,10 @@ function notifyResult(pi: ExtensionAPI, title: string, run: RunContext, body: st
   pi.sendMessage({ customType: "kor-pi", content: `## ${title}\n\n${body}\n\nArtifacts: \`${run.dir}\``, display: true, details: { ok, partial: !ok, workflow: run.workflow, runId: run.id, artifactsDir: run.dir, profile: run.profile.name, ...extra } });
 }
 function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error); }
+
+export function coordinateCompletionSatisfied(gateOk: boolean, correctness: ReviewEnvelope, security: ReviewEnvelope, documentationCompleted: boolean): boolean {
+  return gateOk && reviewPassed(correctness) && reviewPassed(security) && documentationCompleted;
+}
 
 export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = {}): void {
   const state: SessionState = { activeRuns: new Set() };
@@ -309,6 +314,7 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
       ctx.ui.setStatus("kor-pi", "coordinate: fused scout"); const scout = await fusion.fusePair(run, "scout", task, "scout");
       ctx.ui.setStatus("kor-pi", "coordinate: fused planner"); const plan = await fusion.fusePair(run, "planner", `Plan this request using fused scout evidence.\n\nREQUEST:\n${task}\n\nSCOUT:\n${scout.fused.text}`, "planner");
       ctx.ui.setStatus("kor-pi", "coordinate: immutable gate + one writer"); const gate = await fusion.runGatedWrite(run, task, plan.fused.text, cap);
+      if (!gate.ok) throw new Error("immutable gate failed; reviews and documentation skipped");
       let corrections = gate.corrections; let correctness: ReviewResult; let security: ReviewResult;
       while (true) {
         ctx.ui.setStatus("kor-pi", "coordinate: dual correctness + security reviews");
@@ -325,8 +331,10 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
         const rerun = await runUvGate(gate.path, run.cwd, run.signal, gate.digest); await writeArtifact(run, `builder/gate-review-correction-${corrections}.txt`, `exit ${rerun.code}\n${rerun.stdout}${rerun.stderr}`); if (rerun.code !== 0) throw new Error("immutable gate failed after review correction");
       }
       const docs = await fusion.runFusedDocumentation(run, task, `Gate PASS; correctness ${correctness.envelope.verdict}; security ${security.envelope.verdict}`, { path: gate.path, digest: gate.digest });
-      await writeArtifact(run, "repository-validation.txt", "Immutable gate and both authoritative review envelopes passed after fused documentation.\n");
-      const completionRule = `gate=0; correctness/security=${PASSING_VERDICTS.join(" or ")}; no unresolved fixes; documentation success`;
+      const documentationCompleted = docs.writer.exitCode === 0 && Boolean(docs.writer.text.trim());
+      if (!coordinateCompletionSatisfied(gate.ok, correctness.envelope, security.envelope, documentationCompleted)) throw new Error("coordinate completion contract failed closed");
+      await writeArtifact(run, "repository-validation.txt", "Immutable gate and both evidence-bearing authoritative review envelopes passed after fused documentation.\n");
+      const completionRule = `gate=0; correctness/security=${PASSING_VERDICTS.join(" or ")} with evidence; no unresolved fixes; documentation success`;
       await fusion.finalize(run, true, { corrections, correctness: correctness.envelope.verdict, security: security.envelope.verdict, documentation: "completed", completionRule, documenterCall: docs.writer.callId });
       const findings = [...correctness.envelope.findings, ...security.envelope.findings];
       const count = (severity: string) => findings.filter((finding) => finding.severity === severity).length;

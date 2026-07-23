@@ -505,9 +505,9 @@ Both SOTA and workhorse pairs receive real live calls. No profile is documented 
 Final release gate:
 
 ```text
-npm test
-npm pack --dry-run
-npm audit --omit=dev --audit-level=high
+bun run test
+bun pm pack --dry-run
+bun audit
 /kor-doctor
 all required live validations
 clean Git working tree

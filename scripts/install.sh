@@ -2,8 +2,13 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-if [[ -f package-lock.json ]]; then npm ci; else npm install; fi
-npm test
+if ! command -v bun >/dev/null 2>&1; then
+  echo "kor-pi requires Bun 1.3.14+ (https://bun.sh)" >&2
+  exit 1
+fi
+bun -e 'const v = Bun.version.split(".").map(Number); if (v[0] < 1 || (v[0] === 1 && (v[1] < 3 || (v[1] === 3 && v[2] < 14)))) { console.error("kor-pi requires Bun 1.3.14+; found " + Bun.version); process.exit(1); }'
+bun install --frozen-lockfile
+bun run test
 pi install "$ROOT"
 # Pi normalizes local packages relative to settings. kor-pi deliberately records an
 # absolute path so global discovery is independent of any future resolution context.

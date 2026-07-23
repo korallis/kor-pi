@@ -17,6 +17,7 @@ function frontmatter(relative) {
 
 const pkg = JSON.parse(text("package.json"));
 check("package manifest", pkg.name === "kor-pi" && pkg.version === "3.0.1");
+check("Bun is the frozen package manager", pkg.packageManager === "bun@1.3.14" && fs.existsSync(path.join(root, "bun.lock")) && pkg.files?.includes("bun.lock") && pkg.files?.includes("tests") && !fs.existsSync(path.join(root, "package-lock.json")) && pkg.scripts?.test?.startsWith("bun run typecheck") && pkg.scripts?.behavioral === "node scripts/run-behavioral-tests.mjs");
 const routeEvidence = JSON.parse(text("validation/routes.json"));
 const summaryEvidence = JSON.parse(text("validation/summary.json"));
 check("evidence version matches package", routeEvidence.korPiVersion === pkg.version && summaryEvidence.korPiVersion === pkg.version);
@@ -44,6 +45,7 @@ const spawners = extensionFiles.filter((file) => /\bspawn\s*\(|child_process/.te
 check("kernel owns physical child creation", spawners.length > 0 && spawners.every((file) => file.includes(`${path.sep}kernel${path.sep}`)), spawners.map((file) => path.relative(root, file)).join(", "));
 check("profile selection surface", commandSource.includes("KOR_PI_APPROVE_PROJECT_RESOURCES") && text("extensions/config.ts").includes("KOR_PI_PROFILE") && text("extensions/kor-pi.ts").includes("kor-profile"));
 check("review envelope and immutable gate", text("extensions/kernel/index.ts").includes("buildReviewEnvelope") && text("extensions/kernel/index.ts").includes("sealArtifact"));
+check("security hardening", ["O_NOFOLLOW", "MAX_CAPTURE_BYTES", "review cannot pass without evidence", "coordinateCompletionSatisfied"].every((token) => `${text("extensions/kernel/index.ts")}\n${commandSource}`.includes(token)));
 check("artifact provenance contract", ["calls.jsonl", "routes.json", "provenance.json", "summary.json"].every((token) => text("extensions/kernel/index.ts").includes(token)));
 check("Mission Deck default-on", text("extensions/kor-pi.ts").includes("registerMissionDeck") && ["events.ts", "layout.ts", "deck.ts", "footer.ts", "panels.ts"].every((file) => fs.existsSync(path.join(root, "extensions", "tui", file))));
 check("kernel event streaming", text("extensions/kernel/index.ts").includes("message_update") && text("extensions/kernel/index.ts").includes("tool_execution_start") && text("extensions/kernel/index.ts").includes("missionEvents.publish"));

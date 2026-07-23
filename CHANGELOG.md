@@ -7,6 +7,9 @@
 - Upgraded the kernel JSONL parser for live `message_update` and tool-execution telemetry while preserving single-count usage accounting.
 - Added preview secret redaction, 250 ms render coalescing, active-only elapsed timers, width/monochrome snapshots, property checks, fake JSONL fixtures, and leak/fault tests.
 - Documented the Deck architecture, configuration, testing, lifecycle, and artifact boundary.
+- Hardened artifact writes against symlink targets/parents, bounded child output and JSONL lines, and stopped disclosing the private sealed-gate path to writers.
+- Made review success require concrete evidence and residual-risk assessment, and replaced the source-regex coordinate completion check with an executable fail-closed matrix.
+- Migrated dependency management and release commands from npm to a frozen `bun.lock`; `bun run test` remains the full validation gate, and packed installs now ship/fail-check the behavioral suite instead of accepting zero tests.
 
 ## 3.0.1 — 2026-07-24
 

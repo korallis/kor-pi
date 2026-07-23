@@ -5,10 +5,10 @@ Verified on 2026-07-23 from `/Users/leebarry/Projects/kor-pi`.
 ## Automated release suite
 
 ```text
-npm test
+bun run test
 ```
 
-The suite performs strict TypeScript checking, static architecture/config validation, **40 behavioral tests across 14 test files**, and Pi RPC discovery of **23 commands/resources from one bootstrap**.
+Use `bun run test`, not `bun test`: the latter invokes Bun's test runner directly and skips typecheck, static validation, and RPC smoke. The full suite performs strict TypeScript checking, static architecture/config validation, **45 behavioral tests across 14 test files**, and Pi RPC discovery of **23 commands/resources from one bootstrap**. The behavioral runner fails if packaging omits every test; published tarballs include the suite so installation cannot report a false zero-test pass.
 
 Behavioral coverage includes:
 
@@ -20,15 +20,18 @@ Behavioral coverage includes:
 - retry/budget/writer architecture contracts and correction-cap/documenter-skip behavior
 - physical concurrency, timeout, cancellation, descendant/grandchild termination
 - immutable gate seal and tamper failure
-- artifact modes, frozen routes, calls-ledger/summary accounting, and provenance
+- artifact modes, frozen routes, calls-ledger/summary accounting, provenance, and symlink escape rejection
+- bounded stdout/stderr and JSONL input, residual descendant cleanup after normal completion, and evidence-required review contracts
 - focused/team command ownership, parallel writer rejection, debate rounds/fresh judge, and typed-tool lane-bypass rejection
 
 The test output is intentionally printed to stdout. Additional release commands:
 
 ```text
-npm pack --dry-run
-npm audit --omit=dev --audit-level=high
+bun pm pack --dry-run
+bun audit
 ```
+
+The 2026-07-23 security sweep also verified a fresh-copy `bun install --frozen-lockfile`, full `bun run test`, Bun-native test compatibility, package dry-run, native advisory audit, registry signatures/attestations, ShellCheck, and high-confidence secret history scan. See [`validation/security-sweep-3.0.1.md`](../validation/security-sweep-3.0.1.md).
 
 ## Mission Deck end-to-end evidence
 
@@ -38,10 +41,10 @@ Real `/tmp/kor-pi-*` runs listed below remain valid execution evidence. New runs
 
 Verified end to end at `2026-07-23T15:31:53Z`:
 
-- `npm test`: 40/40 behavioral tests plus typecheck, static validation, and 23-resource RPC smoke PASS.
-- `npm pack --dry-run`: PASS; all five `extensions/tui/*.ts` modules included.
-- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilities.
-- `npm run install:global`: PASS; settings records `/Users/leebarry/Projects/kor-pi`.
+- `bun run test`: behavioral tests plus typecheck, static validation, and 23-resource RPC smoke PASS.
+- `bun pm pack --dry-run`: PASS; all five `extensions/tui/*.ts` modules included.
+- `bun audit`: 0 vulnerabilities.
+- `bun run install:global`: PASS; settings records `/Users/leebarry/Projects/kor-pi`.
 - Unrelated-CWD global RPC: `/kor-ui compact` and `/kor-doctor` PASS with no extension errors.
 - Real pseudo-terminal startup: `/tmp/kor-mission-deck-tui.log` contains the default `KOR · sota · ready` footer and exits cleanly with no stderr.
 - Deterministic artifact evidence: `/tmp/kor-pi-integrated-sota-mrxo4rzr`, `/tmp/kor-pi-integrated-workhorse-mrxo4rzt`, and `/tmp/kor-pi-integrated-failure-retry-mrxo4rzu`.
@@ -49,9 +52,9 @@ Verified end to end at `2026-07-23T15:31:53Z`:
 Reproduction:
 
 ```bash
-npm test
-npm run integration:evidence
-npm pack --dry-run
+bun run test
+bun run integration:evidence
+bun pm pack --dry-run
 ```
 
 ## Provider routing verification — 3.0.1
@@ -99,7 +102,7 @@ Deterministic integration evidence preserves a successful SOTA fixture, workhors
 - `/tmp/kor-pi-integrated-workhorse-mrxjoubn`
 - `/tmp/kor-pi-integrated-failure-retry-mrxjoubn`
 
-`npm test` also launches real local descendants: timeout and AbortSignal cancellation return 124/130, and a grandchild scheduled to write a survival marker never survives process-group termination. Budget and semaphore tests prove no excess call/writer starts. Sealed-gate tests prove unchanged execution and tamper rejection.
+`bun run test` also launches real local descendants: timeout and AbortSignal cancellation return 124/130, and a grandchild scheduled to write a survival marker never survives process-group termination. Budget and semaphore tests prove no excess call/writer starts. Sealed-gate tests prove unchanged execution and tamper rejection.
 
 ## Global install and discovery
 

@@ -92,6 +92,9 @@ interface RunLaneOptions {
 }
 
 const ROOT = fs.existsSync("/tmp") ? "/tmp" : os.tmpdir();
+export const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
+export const MAX_JSONL_LINE_BYTES = 1024 * 1024;
+const OUTPUT_TRUNCATED = "\n[kor-pi: output truncated at 8 MiB]\n";
 const WRITE_TOOLS = new Set(["write", "edit"]);
 const REVIEW_SEVERITY = { LOW: 1, MEDIUM: 2, HIGH: 3, BLOCKER: 4 } as const;
 const PROVIDER_EXTENSIONS: Record<string, string> = {
@@ -143,17 +146,55 @@ export function ensurePrivateDirectory(dir: string): string {
   fs.chmodSync(dir, 0o700);
   return dir;
 }
-export async function writeArtifact(runOrDir: RunContext | string, name: string, value: string | Buffer): Promise<string> {
-  const dir = typeof runOrDir === "string" ? runOrDir : runOrDir.dir;
-  if (path.isAbsolute(name) || name.split(/[\\/]/).includes("..")) throw new Error(`unsafe artifact name: ${name}`);
-  const target = path.join(dir, name);
+async function artifactLocation(runOrDir: RunContext | string, name: string): Promise<{ parent: string; target: string }> {
+  const dir = path.resolve(typeof runOrDir === "string" ? runOrDir : runOrDir.dir);
+  if (!name.trim() || path.isAbsolute(name) || name.split(/[\\/]/).includes("..")) throw new Error(`unsafe artifact name: ${name}`);
+  const target = path.resolve(dir, name);
+  if (target === dir || !target.startsWith(`${dir}${path.sep}`)) throw new Error(`unsafe artifact name: ${name}`);
   const parent = path.dirname(target);
-  await fs.promises.mkdir(parent, { recursive: true, mode: 0o700 });
-  await fs.promises.chmod(parent, 0o700);
-  await fs.promises.writeFile(target, value, { mode: 0o600 });
+  const rootStat = await fs.promises.lstat(dir);
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) throw new Error(`unsafe artifact root: ${name}`);
+  const realDir = await fs.promises.realpath(dir);
+  let cursor = dir;
+  for (const part of path.relative(dir, parent).split(path.sep).filter(Boolean)) {
+    cursor = path.join(cursor, part);
+    try { await fs.promises.mkdir(cursor, { mode: 0o700 }); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+    const stat = await fs.promises.lstat(cursor);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(`unsafe artifact parent: ${name}`);
+    const realCursor = await fs.promises.realpath(cursor);
+    if (realCursor !== realDir && !realCursor.startsWith(`${realDir}${path.sep}`)) throw new Error(`unsafe artifact parent: ${name}`);
+    await fs.promises.chmod(cursor, 0o700);
+  }
+  return { parent, target };
+}
+
+export async function writeArtifact(runOrDir: RunContext | string, name: string, value: string | Buffer): Promise<string> {
+  const { parent, target } = await artifactLocation(runOrDir, name);
+  const temporary = path.join(parent, `.${path.basename(name)}.${randomUUID()}.tmp`);
+  const handle = await fs.promises.open(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+  try { await handle.writeFile(value); await handle.sync(); }
+  catch (error) { await handle.close().catch(() => {}); await fs.promises.rm(temporary, { force: true }); throw error; }
+  await handle.close();
+  try {
+    const existing = await fs.promises.lstat(target);
+    if (existing.isSymbolicLink() || !existing.isFile()) throw new Error(`unsafe artifact target: ${name}`);
+    await fs.promises.rename(temporary, target);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") await fs.promises.rename(temporary, target);
+    else { await fs.promises.rm(temporary, { force: true }); throw error; }
+  }
   await fs.promises.chmod(target, 0o600);
   return target;
 }
+
+async function appendArtifact(runOrDir: RunContext | string, name: string, value: string): Promise<void> {
+  const { target } = await artifactLocation(runOrDir, name);
+  const handle = await fs.promises.open(target, fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
+  try { await handle.writeFile(value); } finally { await handle.close(); }
+  await fs.promises.chmod(target, 0o600);
+}
+
 export async function writeJson(runOrDir: RunContext | string, name: string, value: unknown): Promise<string> {
   return writeArtifact(runOrDir, name, `${JSON.stringify(value, null, 2)}\n`);
 }
@@ -170,26 +211,41 @@ export async function verifySeal(file: string, digest: string): Promise<Buffer> 
 }
 
 export function terminateProcessTree(proc: ReturnType<typeof spawn>): void {
-  if (!proc.pid || proc.exitCode !== null) return;
-  try { process.kill(-proc.pid, "SIGTERM"); } catch { try { proc.kill("SIGTERM"); } catch { /* already gone */ } }
-  setTimeout(() => {
-    if (!proc.pid || proc.exitCode !== null) return;
-    try { process.kill(-proc.pid, "SIGKILL"); } catch { try { proc.kill("SIGKILL"); } catch { /* already gone */ } }
-  }, 1_000).unref();
+  if (!proc.pid) return;
+  const signal = (value: NodeJS.Signals): boolean => {
+    if (process.platform !== "win32") { try { process.kill(-proc.pid!, value); return true; } catch { /* group already gone */ } }
+    if (proc.exitCode === null) { try { return proc.kill(value); } catch { /* process already gone */ } }
+    return false;
+  };
+  if (signal("SIGTERM")) setTimeout(() => signal("SIGKILL"), 1_000).unref();
 }
+class BoundedOutput {
+  private readonly chunks: Buffer[] = [];
+  private bytes = 0;
+  private truncated = false;
+  append(value: string | Buffer): void {
+    const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+    const remaining = MAX_CAPTURE_BYTES - this.bytes;
+    if (remaining > 0) { const kept = chunk.subarray(0, remaining); this.chunks.push(kept); this.bytes += kept.length; }
+    if (chunk.length > remaining) this.truncated = true;
+  }
+  text(): string { return `${Buffer.concat(this.chunks).toString("utf8")}${this.truncated ? OUTPUT_TRUNCATED : ""}`; }
+}
+
 export function runProcess(command: string, args: string[], options: { cwd: string; timeoutMs: number; signal?: AbortSignal; env?: NodeJS.ProcessEnv }): Promise<ProcessResult> {
   return new Promise((resolve) => {
-    let stdout = ""; let stderr = ""; let timedOut = false; let cancelled = false; let done = false;
+    const stdout = new BoundedOutput(); const stderr = new BoundedOutput();
+    let timedOut = false; let cancelled = false; let done = false;
     const proc = spawn(command, args, { cwd: options.cwd, shell: false, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], env: options.env ?? process.env });
     const cancel = () => { cancelled = true; terminateProcessTree(proc); };
     const timer = setTimeout(() => { timedOut = true; terminateProcessTree(proc); }, Math.max(1, options.timeoutMs));
     const finish = (code: number) => {
-      if (done) return; done = true; clearTimeout(timer); options.signal?.removeEventListener("abort", cancel);
-      resolve({ code: timedOut ? 124 : cancelled ? 130 : code, stdout, stderr, timedOut, cancelled });
+      if (done) return; done = true; clearTimeout(timer); options.signal?.removeEventListener("abort", cancel); terminateProcessTree(proc);
+      resolve({ code: timedOut ? 124 : cancelled ? 130 : code, stdout: stdout.text(), stderr: stderr.text(), timedOut, cancelled });
     };
-    proc.stdout?.on("data", (chunk) => { stdout += String(chunk); });
-    proc.stderr?.on("data", (chunk) => { stderr += String(chunk); });
-    proc.on("error", (error) => { stderr += `${error instanceof Error ? error.message : String(error)}\n`; finish(127); });
+    proc.stdout?.on("data", (chunk) => stdout.append(chunk));
+    proc.stderr?.on("data", (chunk) => stderr.append(chunk));
+    proc.on("error", (error) => { stderr.append(`${error instanceof Error ? error.message : String(error)}\n`); finish(127); });
     proc.on("close", (code) => finish(code ?? 1));
     if (options.signal?.aborted) cancel(); else options.signal?.addEventListener("abort", cancel, { once: true });
   });
@@ -334,7 +390,7 @@ export class FusionKernel {
     try {
       const invocation = piInvocation(args);
       const result = await new Promise<ProcessResult>((resolve) => {
-        let stderr = ""; let timedOut = false; let cancelled = false; let settled = false;
+        const stderr = new BoundedOutput(); let timedOut = false; let cancelled = false; let settled = false;
         const child = spawn(invocation.command, invocation.args, { cwd: run.cwd, shell: false, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, PI_OFFLINE: "1" } });
         const parse = (line: string) => {
           if (!line.trim()) return;
@@ -366,14 +422,21 @@ export class FusionKernel {
         };
         const cancel = () => { cancelled = true; terminateProcessTree(child); };
         const timer = setTimeout(() => { timedOut = true; terminateProcessTree(child); }, run.profile.config.timeoutSeconds * 1000);
-        const finish = (code: number) => {
-          if (settled) return; settled = true; clearTimeout(timer); run.signal?.removeEventListener("abort", cancel);
-          if (buffered.trim()) parse(buffered);
-          resolve({ code: timedOut ? 124 : cancelled ? 130 : code, stdout: "", stderr, timedOut, cancelled });
+        const parseBounded = (line: string) => {
+          if (Buffer.byteLength(line) <= MAX_JSONL_LINE_BYTES) parse(line);
+          else stderr.append(`[kor-pi: oversized JSONL event discarded]\n`);
         };
-        child.stdout?.on("data", (chunk) => { buffered += String(chunk); const lines = buffered.split("\n"); buffered = lines.pop() ?? ""; lines.forEach(parse); });
-        child.stderr?.on("data", (chunk) => { stderr += String(chunk); });
-        child.on("error", (error) => { stderr += `${error instanceof Error ? error.message : String(error)}\n`; finish(127); });
+        const finish = (code: number) => {
+          if (settled) return; settled = true; clearTimeout(timer); run.signal?.removeEventListener("abort", cancel); terminateProcessTree(child);
+          if (buffered.trim()) parseBounded(buffered);
+          resolve({ code: timedOut ? 124 : cancelled ? 130 : code, stdout: "", stderr: stderr.text(), timedOut, cancelled });
+        };
+        child.stdout?.on("data", (chunk) => {
+          buffered += String(chunk); const lines = buffered.split("\n"); buffered = lines.pop() ?? ""; lines.forEach(parseBounded);
+          if (Buffer.byteLength(buffered) > MAX_JSONL_LINE_BYTES) { buffered = ""; stderr.append(`[kor-pi: oversized JSONL event discarded]\n`); }
+        });
+        child.stderr?.on("data", (chunk) => stderr.append(chunk));
+        child.on("error", (error) => { stderr.append(`${error instanceof Error ? error.message : String(error)}\n`); finish(127); });
         child.on("close", (code) => finish(code ?? 1));
         if (run.signal?.aborted) cancel(); else run.signal?.addEventListener("abort", cancel, { once: true });
       });
@@ -387,8 +450,7 @@ export class FusionKernel {
         model: model.model, thinking, tools, attempt, exitCode: laneResult.exitCode, durationMs: laneResult.durationMs, usage, retry: attempt > 1,
       };
       run.calls.push(call);
-      await fs.promises.appendFile(path.join(run.dir, "calls.jsonl"), `${JSON.stringify(call)}\n`, { encoding: "utf8", mode: 0o600 });
-      await fs.promises.chmod(path.join(run.dir, "calls.jsonl"), 0o600);
+      await appendArtifact(run, "calls.jsonl", `${JSON.stringify(call)}\n`);
       emit(run, "lane-done", {
         callId, exitCode: laneResult.exitCode, durationMs: laneResult.durationMs, usage,
         timedOut: laneResult.timedOut, cancelled: laneResult.cancelled, stopReason: laneResult.stopReason,
@@ -483,7 +545,7 @@ export class FusionKernel {
   }
 
   async runReviewPair(run: RunContext, roleName: "reviewer" | "security-reviewer", task: string, stage: string = roleName): Promise<ReviewResult> {
-    const contract = `Return ONLY strict JSON: {"verdict":"PASS|PASS WITH NOTES|FAIL","findings":[{"severity":"BLOCKER|HIGH|MEDIUM|LOW","summary":"...","evidence":"path:line observed fact","requiredFix":"..."}],"evidence":["observed checks"],"requiredFixes":["..."],"residualRisk":"..."}. A BLOCKER/HIGH or unresolved required fix requires FAIL.`;
+    const contract = `Return ONLY strict JSON: {"verdict":"PASS|PASS WITH NOTES|FAIL","findings":[{"severity":"BLOCKER|HIGH|MEDIUM|LOW","summary":"...","evidence":"path:line observed fact","requiredFix":"..."}],"evidence":["observed check and result"],"requiredFixes":["..."],"residualRisk":"..."}. Evidence and residualRisk must each be non-empty. A BLOCKER/HIGH or unresolved required fix requires FAIL.`;
     const pair = await this.runPair(run, roleName, `${task}\n\n${contract}`, stage);
     const architectReview = parseReviewContract(pair.architect.text);
     const builderReview = parseReviewContract(pair.builder.text);
@@ -555,7 +617,7 @@ export class FusionKernel {
     if (baseline.code === 0) throw new Error(`acceptance gate did not establish immutable RED baseline`);
 
     let corrections = 0;
-    let prompt = `Implement the request completely. You are the only writer. Never edit or replace the sealed gate at ${gatePath}. Run repository checks.\n\nREQUEST:\n${task}\n\nFUSED PLAN:\n${fusedPlan}`;
+    let prompt = `Implement the request completely. You are the only writer. The immutable acceptance gate is external to the repository; do not search for or alter it. Run repository checks.\n\nREQUEST:\n${task}\n\nFUSED PLAN:\n${fusedPlan}`;
     let writer: LaneResult | undefined;
     let final: ProcessResult = baseline;
     while (corrections <= correctionLimit) {
@@ -625,15 +687,23 @@ export function parseReviewContract(text: string): ReviewContract {
   const unknown = Object.keys(raw).filter((key) => !allowed.has(key)); if (unknown.length) throw new Error(`unknown review field(s): ${unknown.join(", ")}`);
   const verdict = normalizeVerdict(raw.verdict);
   if (!Array.isArray(raw.findings) || !Array.isArray(raw.evidence) || !Array.isArray(raw.requiredFixes) || typeof raw.residualRisk !== "string") throw new Error(`invalid review contract shape`);
-  const findings = raw.findings.map((item: any) => {
-    if (!item || !Object.hasOwn(REVIEW_SEVERITY, String(item.severity).toUpperCase()) || typeof item.summary !== "string" || typeof item.evidence !== "string" || typeof item.requiredFix !== "string") throw new Error(`invalid review finding`);
-    return { severity: String(item.severity).toUpperCase() as ReviewFinding["severity"], summary: item.summary, evidence: item.evidence, requiredFix: item.requiredFix };
+  const findings = raw.findings.map((item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error(`invalid review finding`);
+    const finding = item as Record<string, unknown>;
+    const findingKeys = new Set(["severity", "summary", "evidence", "requiredFix"]);
+    if (Object.keys(finding).some((key) => !findingKeys.has(key))) throw new Error(`unknown review finding field`);
+    const severity = String(finding.severity ?? "").toUpperCase();
+    if (!Object.hasOwn(REVIEW_SEVERITY, severity) || typeof finding.summary !== "string" || !finding.summary.trim() || typeof finding.evidence !== "string" || !finding.evidence.trim() || typeof finding.requiredFix !== "string" || !finding.requiredFix.trim()) throw new Error(`invalid review finding`);
+    return { severity: severity as ReviewFinding["severity"], summary: finding.summary.trim(), evidence: finding.evidence.trim(), requiredFix: finding.requiredFix.trim() };
   });
-  const evidence = raw.evidence.map(String).filter(Boolean); const requiredFixes = raw.requiredFixes.map(String).filter(Boolean);
+  if (raw.evidence.some((item) => typeof item !== "string" || !item.trim()) || raw.requiredFixes.some((item) => typeof item !== "string" || !item.trim())) throw new Error(`review evidence and required fixes must be non-empty strings`);
+  const evidence = raw.evidence.map((item) => item.trim()); const requiredFixes = raw.requiredFixes.map((item) => item.trim());
+  const residualRisk = raw.residualRisk.trim();
+  if (!evidence.length || !residualRisk) throw new Error(`review cannot pass without evidence and residual-risk assessment`);
   const severe = findings.some((finding) => REVIEW_SEVERITY[finding.severity] >= REVIEW_SEVERITY.HIGH);
   if (verdict !== "FAIL" && (severe || requiredFixes.length)) throw new Error(`review attempted to downgrade blocker/high or unresolved required fix`);
   if (verdict === "PASS" && findings.length) throw new Error(`PASS with findings must be PASS WITH NOTES`);
-  return { verdict, findings, evidence, requiredFixes, residualRisk: raw.residualRisk };
+  return { verdict, findings, evidence, requiredFixes, residualRisk };
 }
 export function buildReviewEnvelope(architect: ReviewContract, builder: ReviewContract): ReviewEnvelope {
   const findings = [...architect.findings, ...builder.findings];
@@ -647,7 +717,9 @@ export function buildReviewEnvelope(architect: ReviewContract, builder: ReviewCo
     laneVerdicts: { architect: architect.verdict, builder: builder.verdict }, authoritative: true,
   };
 }
-export function reviewPassed(envelope: ReviewEnvelope): boolean { return PASSING_VERDICTS.includes(envelope.verdict as any) && envelope.requiredFixes.length === 0; }
+export function reviewPassed(envelope: ReviewEnvelope): boolean {
+  return PASSING_VERDICTS.includes(envelope.verdict as (typeof PASSING_VERDICTS)[number]) && envelope.requiredFixes.length === 0 && envelope.evidence.length > 0 && Boolean(envelope.residualRisk.trim());
+}
 export function normalizeGate(source: string): string {
   if (!source.trim()) throw new Error(`validator did not return gate source`);
   let gate = source.trim();

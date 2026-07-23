@@ -3,7 +3,7 @@ import { access, chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { runProcess, runUvGate, sealArtifact, Semaphore } from "../extensions/kernel/index.ts";
+import { MAX_CAPTURE_BYTES, runProcess, runUvGate, sealArtifact, Semaphore } from "../extensions/kernel/index.ts";
 
 test("timeout and cancel terminate physical child work", async () => {
   const timeout = await runProcess(process.execPath, ["-e", "setTimeout(()=>{},10000)"], { cwd: process.cwd(), timeoutMs: 30 });
@@ -19,6 +19,23 @@ test("cancellation kills descendant/grandchild process tree", async () => {
   const parent = `require('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(grandchild)}],{stdio:'ignore'});setTimeout(()=>{},10000)`;
   try { await runProcess(process.execPath, ["-e", parent], { cwd: root, timeoutMs: 30 }); await new Promise((r) => setTimeout(r, 400)); await assert.rejects(access(marker)); }
   finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("a successful parent cannot leave a background descendant running", async () => {
+  if (process.platform === "win32") return;
+  const root = await mkdtemp(path.join(os.tmpdir(), "kor-residual-child-")); const marker = path.join(root, "survived");
+  const grandchild = `setTimeout(()=>require('node:fs').writeFileSync(${JSON.stringify(marker)},'bad'),300)`;
+  const parent = `require('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(grandchild)}],{stdio:'ignore'}).unref();`;
+  try { assert.equal((await runProcess(process.execPath, ["-e", parent], { cwd: root, timeoutMs: 5_000 })).code, 0); await new Promise((resolve) => setTimeout(resolve, 400)); await assert.rejects(access(marker)); }
+  finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("child output is bounded while streams continue to drain", async () => {
+  const bytes = MAX_CAPTURE_BYTES + 1024;
+  const result = await runProcess(process.execPath, ["-e", `process.stdout.write("x".repeat(${bytes}));process.stderr.write("y".repeat(${bytes}))`], { cwd: process.cwd(), timeoutMs: 30_000 });
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /output truncated at 8 MiB/); assert.match(result.stderr, /output truncated at 8 MiB/);
+  assert.ok(Buffer.byteLength(result.stdout) < bytes); assert.ok(Buffer.byteLength(result.stderr) < bytes);
 });
 
 test("physical concurrency semaphore enforces budget bound", async () => {
