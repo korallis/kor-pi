@@ -36,6 +36,7 @@
     "smoke": "node scripts/smoke-rpc.mjs",
     "behavioral": "node --test tests/*.test.mjs",
     "integration:evidence": "node scripts/create-integration-evidence.mjs",
+    "docs:screenshots": "node scripts/generate-readme-screenshots.mjs",
     "live:validate": "node scripts/create-live-validation-evidence.mjs",
     "test": "npm run typecheck && npm run validate && npm run behavioral && npm run smoke",
     "install:global": "bash scripts/install.sh",
