@@ -1,68 +1,56 @@
 # Architecture
 
-## Package resources
+## One bootstrap, one kernel
 
-`package.json` exports three extensions, seven user-facing prompt templates, and the `kor-team` skill.
+`package.json` exports only `extensions/kor-pi.ts`. It registers profile flags and delegates command/tool registration to `extensions/commands.ts`. Every command constructs the same `FusionKernel` from one frozen `resolveRunProfile` result. Internal module separation does not create extra extension entry points.
 
-- `extensions/team/index.ts` provides the typed `subagent` tool and registers deterministic workflows.
-- `extensions/team/agents.ts` owns strict config validation, trust-aware discovery, precedence, and capability ceilings.
-- `extensions/team/workflows.ts` owns `/parallel`, `/debate`, and `/coordinate` state machines.
-- `extensions/shared/runtime.ts` provides shared route resolution, clean-room child execution, process-tree cancellation, timeout handling, bounded concurrency, artifact IO, immutable gate execution, and structured review parsing.
-- `extensions/fusion-harness/fusion-harness.ts` retains the two-column standalone fusion UI and immutable validator/correction workflow while resolving its planner/builder models through the shared routing runtime.
-- `extensions/kor-status.ts` provides help, trusted route inspection, atomic global config editing, and trust/capability diagnostics.
-- Focused files in `prompts/` expose `/scout`, `/plan`, `/build`, `/review`, `/security`, `/document`, and compatibility `/team` protocols.
+Only `extensions/kernel/index.ts` imports process-child APIs. It owns clean-room Pi invocation, provider restoration, physical concurrency, call budgets, timeout/cancellation, process groups, lane/reducer calls, one-writer locking, immutable gates, artifacts, usage, and provenance. Command adapters compose kernel primitives; they do not create reducers, judges, provider sessions, gate loops, or model children directly.
 
-The `coordinate.md`, `parallel.md`, and `debate.md` files are retained as internal design references. They are deliberately omitted from the package prompt manifest because extension commands own those names and enforce their behavior.
+## Role, lane, topology
 
-## Shared execution model
+- **Role:** scout, planner, builder, reviewer, security-reviewer, documenter. A prompt/capability contract with no model identity.
+- **Lane:** ARCHITECT or BUILDER from the frozen profile.
+- **Topology:** trusted package control flow: `fused-read`, `gated-write`, `fused-review`, or `fused-documentation`.
 
-Every delegated role invocation starts a fresh `pi --mode json` process. The shared runner:
+Judgment uses AND semantics: both independent workers must complete, then a fresh read-only ARCHITECT-model reducer receives complete artifacts. Worker transcripts are not shared before reduction. A failed worker is retried exactly once; verdict-bearing stages then fail closed.
 
-1. Resolves a trusted role and route.
-2. Verifies any tool override is a subset of the agent definition's capability ceiling.
-3. Writes the role system prompt to a mode-0600 temporary file.
-4. Spawns a process group with `--no-session --no-skills --no-extensions --no-context-files`.
-5. Restores only the provider extension required by the selected model.
-6. Streams and parses JSON message events, usage, stop reason, and errors.
-7. Terminates the process tree on cancellation or timeout.
-8. Removes the temporary prompt.
+## Kernel primitives
 
-Team invocations are stateless. Artifacts explicitly carry evidence between stages, preventing stale cross-run context. Standalone fusion retains model-and-repository-keyed role sessions because that command family exposes session reset and continuity as an intentional feature. Canonical repository paths and complete provider/model identities receive separate collision-resistant hashes; session parents are mode 0700 and manifests mode 0600.
+- `createRun`: freezes profile/trust/tools, creates private artifacts and budget.
+- `runLane`: one clean-room physical call with enforced lane, tools, timeout, usage, and cancellation.
+- `runPair`: concurrent independent ARCHITECT/BUILDER calls with retry-once semantics.
+- `reducePair` and `fusePair`: fresh attributed reduction and provenance.
+- `runReviewPair`: strict lane contracts, parent-computed non-downgrading envelope, explanatory reducer.
+- `runGatedWrite`: ARCHITECT gate design, immutable RED baseline, one BUILDER writer, unchanged gate corrections.
+- `runFusedDocumentation`: two assessments, fresh plan reduction, one BUILDER-lane documentation writer, final gate.
+- `finalize`: summary totals derived from the `calls.jsonl` ledger.
 
-## Trust and routing
+`maxParallel` counts physical children; `maxWorkflowCalls` reserves every model call before launch. Budget exhaustion fails before an excess call starts. A run uses one process cancellation tree. Timeout, Escape, shutdown, or explicit abort terminate descendants and grandchildren.
 
-Package/default and global config are trusted inputs. A nearest project `.pi/kor-pi.json` is discovered but not loaded under normal user scope. Project config and project agents require all of:
+## Topologies
 
-- Explicit `project` or `both` scope
-- Pi project trust
-- Interactive confirmation that cannot be bypassed by tool arguments, or the user-set `KOR_PI_APPROVE_PROJECT_RESOURCES=1` environment variable in headless use
+### Fused read
 
-Config schema validation rejects unknown fields, unknown roles, malformed models, unsupported thinking values, bad bounds, and unsupported tools. Package role tools are ceilings. Route tools are intersected with agent tools and escalation is rejected before spawn.
+Scout/planner workers use the same role contract and read-only tools. The reducer preserves consensus, divergences, lane-only claims, discarded claims, evidence, and uncertainty.
 
-Fusion uses the same trusted route registry: ARCHITECT maps to `planner`; BUILDER maps to `builder`; explicit fusion startup flags override both. Standalone `/auto-validate` also delegates gate sealing/snapshot execution and process-tree termination to the shared runtime; post-baseline gate repair is prohibited.
+### Gated write
 
-## Deterministic workflow state machines
+ARCHITECT designs executable acceptance criteria before mutation. Parent code writes, hashes, seals mode-0400 gate bytes and proves baseline RED. Only the BUILDER lane gets write/edit. Every correction reruns a digest-verified private snapshot of the same gate.
 
-### Parallel
+### Fused review
 
-`request → route snapshot → writer-overlap check → bounded fan-out → per-role artifacts → summary`
+Both lanes inspect independently and emit strict JSON. Parent code unions findings and required fixes into an authoritative envelope. Either FAIL, any BLOCKER/HIGH, or any unresolved required fix makes the envelope FAIL. Reducer prose cannot downgrade it.
 
-Because tasks share one working directory, more than one write-capable participant is rejected rather than relying on prose to prevent collisions.
+### Fused documentation
 
-### Debate
+Both lanes assess the verified state read-only. A fresh reducer creates the plan. One BUILDER-lane documenter writes; production gate and repository validation run afterward.
 
-`request → bounded read-only participant rounds → complete transcript handoff → fresh read-only planner-route judge → structured verdict → summary`
+## Command composition
 
-Any participant or judge failure closes the run as failed.
+`/opinion` = pair without reducer. `/fusion` = pair + reducer. `/auto-validate` = fused planner + gated write. Focused commands execute their role topology. `/parallel` runs read-only logical cells under physical limits. `/debate` fuses each position and a pair-plus-reducer judge. `/coordinate` composes fused scout/planner, gated writing, parallel dual reviews, bounded corrections, and fused documentation. `/team` provides deterministic composition help and never asks the host model to improvise ordering.
 
-### Coordinate
-
-`request → scout → independent read-only plans → fused plan → immutable gate design → RED baseline → builder → gate → parallel correctness/security reviews → bounded correction → documenter → final gate → summary`
-
-The gate is created in the run directory before the builder starts, sealed read-only with a parent-held SHA-256 digest, and never passed to a write-capable validator after that point. Every execution verifies the authoritative bytes and runs a fresh private snapshot. Every correction runs the same gate. `PASS` and `PASS WITH NOTES` are accepted review verdicts only when strict semantic validation confirms evidence, no BLOCKER/HIGH finding, and no unresolved required fix. `FAIL`, malformed JSON, child failure, cap exhaustion, or final gate failure prevents success. Documentation is last and only runs after the gate and both reviews pass.
+Raw host chat remains the selected Pi host model and is not automatically fused.
 
 ## Artifacts
 
-Deterministic runs use `/tmp/kor-pi-<run-id>/`. Files are mode 0600 and include request/config/route snapshots, complete stage outputs, immutable gate evidence, validated review JSON, and `summary.json`. Standalone fusion keeps `/tmp/fusion-harness-*` for compatibility.
-
-Artifacts may contain repository snippets or model output. They are intentionally outside Git and must be handled as potentially sensitive. Normal artifacts are mode 0600; sealed authoritative gates are mode 0400 inside mode-0700 run directories.
+Each run directory includes route/config snapshots, manifest, `calls.jsonl`, role lane files, reducer output, provenance, and `summary.json`. Run directories are 0700; normal files 0600; gates 0400. `routes.json` names exactly two lane models and six topologies. Complete stored output is not truncated with the UI.

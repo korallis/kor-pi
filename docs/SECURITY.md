@@ -1,42 +1,46 @@
 # Security model
 
-## Trust boundaries
+## Trust and provider independence
 
-Pi packages and extensions execute with the host account's permissions. Install only reviewed source.
+Pi extensions run with the host account's permissions. Review source before installation. Package/global config is trusted user input. Project config/agents are repository-controlled, ignored by default, and require Pi project trust plus explicit approval. Headless approval must be user-set through `KOR_PI_APPROVE_PROJECT_RESOURCES=1`; a model/tool argument cannot grant it.
 
-Package agents and global user overrides are trusted user-controlled inputs. Project agents and `.pi/kor-pi.json` are repository-controlled. They are ignored by default and require explicit project scope, Pi project trust, and approval. Interactive confirmation cannot be disabled by a model/tool parameter. Headless project scope fails closed unless the user set `KOR_PI_APPROVE_PROJECT_RESOURCES=1` before launching Pi.
+Profiles use two provider families to reduce correlated blind spots. Identical lane identities are always invalid. Shipped/project same-family pairs fail. Explicit trusted user same-family overrides emit prominent doctor and run warnings. Providers receive delegated prompts and any repository data a role reads.
 
-Strict schema validation rejects unknown fields/roles, malformed routes, unsupported values, and invalid bounds. Trusted package agent tools define capability ceilings. Global or project routing may reduce tools but cannot add `write`, `edit`, `bash`, or any other capability beyond the role ceiling. Project agent definitions are capped against the corresponding package role.
+## One writer
 
-Model providers receive task prompts, role prompts, and content agents read. Do not delegate repositories or data that a configured provider is not authorized to process.
+Only BUILDER-lane `gated-write` and `fused-documentation` stages can receive `write`/`edit`. The kernel holds a one-writer guard and rejects overlap. ARCHITECT, reducers, judges, scout, and planner are read-only. Parallel/debate reject writer topologies. Documenter assessment is fused read-only; only its final BUILDER-lane writer mutates.
 
-## Isolation and limits
+Reviewer/security-reviewer retain `bash` to run non-destructive checks. **Bash is not a sandbox.** Shell commands execute with the host account's authority. Tool ceilings reduce accidental capability but are not OS isolation; use a VM/container for untrusted code.
 
-Children do not load prior sessions, ambient context files, skills, or unrelated extensions. Required provider extensions are restored explicitly. Process groups are terminated on timeout or cancellation. Parallelism, correction count, task count, output handoff, and per-child runtime are bounded.
+## Immutable acceptance gate
 
-Scout and planner have no `bash`, `write`, or `edit`. Reviewer and security reviewer retain `bash` so they can run non-destructive tests. **Bash is not a sandbox**: review roles can execute commands with the host account's authority. Tool allowlists reduce accidental behavior but do not provide operating-system isolation. Use a VM/container or Pi's sandbox tooling when untrusted code requires stronger confinement.
+Before builder mutation, ARCHITECT designs an executable gate. Parent code writes it to the private run directory, hashes it, changes it to mode 0400, and requires baseline RED. Each execution verifies the digest and runs a fresh private snapshot. Every build/review correction and final documentation state uses unchanged authoritative bytes. Missing `uv`, timeout, cancellation, baseline-green, digest mismatch, or final failure closes the run.
 
-Builder and documenter can modify repository files. Deterministic parallel rejects overlapping write-capable roles. Coordinate runs writers sequentially and runs the documenter only after the immutable gate and independent reviews pass.
+Generated validators are executable code. Their contract requires deterministic local non-destructive checks, but users should inspect artifacts and use OS isolation where required.
 
-## Immutable gate boundary
+## Non-downgrading review envelopes
 
-Coordinate and standalone `/auto-validate` create `gate.py` in their private run directory before the builder starts. The parent records a SHA-256 digest and changes the authoritative file to mode 0400. Before and after every execution the digest is verified, and `uv` runs a new random private snapshot rather than the disclosed path. Tampering, missing `uv`, timeout, or cancellation fails as a harness/integrity error rather than being blamed on the builder. Every correction and the final documented state use the same authoritative bytes. Gate output alone is insufficient: success also requires semantically validated correctness and security contracts.
+Correctness and security each run on both profile lanes. Each lane emits strict JSON. Parent code unions findings/evidence/required fixes before reducer prose. Either lane FAIL, any BLOCKER/HIGH, or any unresolved required fix makes the authoritative envelope FAIL. A reducer can deduplicate/explain or increase severity, never erase, dismiss, or downgrade. Contradictions retain lane attribution.
 
-The validator is model-generated code executed through `uv`. Its prompt requires deterministic, local-only, non-destructive checks, but users should still treat generated gates as code running with their account permissions. Artifacts preserve the exact gate and outputs for audit.
+One-lane success is not fused success. A failed worker receives exactly one kernel retry; verdict-bearing stages then fail closed. `/opinion` may preserve surviving output as partial evidence, but cannot claim success.
 
-## Artifact handling
+## Processes, budgets, and cancellation
 
-Run directories and files are private by default but can contain repository paths, snippets, model output, command output, and usage metadata. Persistent fusion sessions use separate hashes of the canonical repository path and complete provider/model identity plus the role to prevent collisions; session roots are mode 0700 and manifests mode 0600. They are excluded from the package and must be inspected before sharing. No credentials or transcripts should be committed.
+Children run clean-room with `--no-session --no-skills --no-extensions --no-context-files`; only the selected provider extension is restored. Model/path arguments are argv entries, never shell interpolation. `maxParallel` counts physical children and `maxWorkflowCalls` reserves calls before launch. Timeout, Escape, session shutdown, budget exhaustion, or explicit cancellation terminate process groups, descendants, and grandchildren.
 
-## Operational recommendations
+## Artifacts
 
-- Review package changes before installation or updates.
-- Keep provider credentials in supported credential stores, never config files.
-- Use least-privileged cloud, GitHub, and repository credentials.
-- Decline project-agent/config approval in unfamiliar repositories.
-- Inspect `git diff` before commits or deployment.
-- Run dependency, secret, and policy scanning appropriate to the target repository.
-- Treat subagent conclusions as untrusted until supported by code and test evidence.
-- Use OS-level isolation for genuinely untrusted build/test commands.
+Run directories are mode 0700, normal artifacts 0600, and sealed gates 0400. They may contain private source excerpts, paths, model output, usage, and provider identities. No secret values are intentionally written. `routes.json`, `calls.jsonl`, per-role provenance, and summary make every model/retry/failure attributable. Treat artifacts as sensitive and inspect before sharing.
 
-Report vulnerabilities privately to the maintainer with reproduction steps and affected version. Never include live credentials, private model transcripts, or customer data.
+## Configuration restrictions
+
+Strict version-2 validation rejects unknown/malformed fields, role-owned models, missing lanes, invalid thinking (including Grok xhigh), unknown families, bad bounds, and capability escalation. Project config cannot redefine profiles, models, families, topology, writer/reducer lanes, call accounting, or fusion requirements. Version 1 fails closed until explicit migration.
+
+## Operational guidance
+
+- Keep provider/Git credentials least-privileged and out of config.
+- Decline project resources in unfamiliar repositories.
+- Review `git diff` before commit/push/deploy.
+- Run project-specific dependency, secret, policy, and supply-chain scanning.
+- Treat model claims as untrusted until grounded in repository/test evidence.
+- Use operating-system isolation for genuinely untrusted build or review commands.

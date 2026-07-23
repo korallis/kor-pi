@@ -1,76 +1,31 @@
 {
-  "version": 1,
+  "version": 2,
+  "activeProfile": "sota",
   "maxParallel": 4,
+  "maxWorkflowCalls": 64,
   "timeoutSeconds": 3600,
   "maxCorrections": 2,
-  "roles": {
-    "scout": {
-      "model": "claude-agent-sdk/claude-haiku-4-5",
-      "thinking": "low",
-      "tools": [
-        "read",
-        "grep",
-        "find",
-        "ls"
-      ]
+  "profiles": {
+    "sota": {
+      "architect": {
+        "model": "claude-bridge/claude-fable-5",
+        "thinking": "xhigh"
+      },
+      "builder": {
+        "model": "openai-codex/gpt-5.6-sol",
+        "thinking": "xhigh"
+      }
     },
-    "planner": {
-      "model": "claude-agent-sdk/claude-fable-5",
-      "thinking": "high",
-      "tools": [
-        "read",
-        "grep",
-        "find",
-        "ls"
-      ]
-    },
-    "builder": {
-      "model": "openai-codex/gpt-5.6-sol",
-      "thinking": "high",
-      "tools": [
-        "read",
-        "write",
-        "edit",
-        "bash",
-        "grep",
-        "find",
-        "ls"
-      ]
-    },
-    "reviewer": {
-      "model": "claude-agent-sdk/claude-fable-5",
-      "thinking": "high",
-      "tools": [
-        "read",
-        "grep",
-        "find",
-        "ls",
-        "bash"
-      ]
-    },
-    "documenter": {
-      "model": "claude-agent-sdk/claude-haiku-4-5",
-      "thinking": "medium",
-      "tools": [
-        "read",
-        "write",
-        "edit",
-        "bash",
-        "grep",
-        "find",
-        "ls"
-      ]
-    },
-    "security-reviewer": {
-      "model": "openai-codex/gpt-5.6-sol",
-      "thinking": "high",
-      "tools": [
-        "read",
-        "grep",
-        "find",
-        "ls",
-        "bash"
-      ]
+    "workhorse": {
+      "architect": {
+        "model": "claude-bridge/claude-sonnet-5",
+        "thinking": "high"
+      },
+      "builder": {
+        "model": "openai-codex/gpt-5.6-terra",
+        "thinking": "high"
+      }
     }
-  }
+  },
+  "roles": {}
 }
