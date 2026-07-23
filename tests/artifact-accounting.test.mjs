@@ -11,7 +11,7 @@ test("run freezes profile routes, private modes, calls ledger, and provenance-re
     const routes = JSON.parse(await readFile(`${run.dir}/routes.json`, "utf8"));
     assert.equal(routes.profile, "workhorse");
     assert.deepEqual(Object.keys(routes.lanes), ["architect", "builder"]);
-    assert.equal(routes.lanes.architect.model, "claude-bridge/claude-sonnet-5");
+    assert.equal(routes.lanes.architect.model, "xai/grok-4.5");
     assert.equal((await stat(`${run.dir}/routes.json`)).mode & 0o777, 0o600);
     assert.equal(await readFile(`${run.dir}/calls.jsonl`, "utf8"), "");
     await writeArtifact(run, "scout/fused.md", "complete private output");

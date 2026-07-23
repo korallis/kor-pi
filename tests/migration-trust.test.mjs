@@ -4,7 +4,7 @@ import { assertToolSubset, migrateV1, validateConfig } from "../extensions/confi
 
 test("explicit version-1 migration maps planner/builder and reports discarded routes", () => {
   const old = { version: 1, roles: {
-    planner: { model: "claude-bridge/claude-fable-5", thinking: "xhigh", tools: ["read"] },
+    planner: { model: "claude-agent-sdk/claude-fable-5", thinking: "xhigh", tools: ["read"] },
     builder: { model: "openai-codex/gpt-5.6-sol", thinking: "xhigh" },
     scout: { model: "legacy/cheap", tools: ["read"] },
   } };

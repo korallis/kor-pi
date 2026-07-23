@@ -28,7 +28,6 @@ async function fusionRun(label, options, kind = "fusion") {
 const jobs = mode === "quick" ? [
   ["sota-fusion", { startupProfile: "sota" }, "fusion"],
   ["workhorse-fusion", { startupProfile: "workhorse" }, "fusion"],
-  ["grok-fusion", { startupProfile: "workhorse", architectModel: "xai/grok-4.5", architectThinking: "high" }, "fusion"],
 ] : mode === "roles" ? [
   ["sota-opinion", { startupProfile: "sota" }, "opinion"],
   ["sota-scout", { startupProfile: "sota" }, "scout"],
@@ -37,7 +36,6 @@ const jobs = mode === "quick" ? [
   ["sota-opinion", { startupProfile: "sota" }, "opinion"],
   ["sota-fusion", { startupProfile: "sota" }, "fusion"],
   ["workhorse-fusion", { startupProfile: "workhorse" }, "fusion"],
-  ["grok-fusion", { startupProfile: "workhorse", architectModel: "xai/grok-4.5", architectThinking: "high" }, "fusion"],
   ["sota-scout", { startupProfile: "sota" }, "scout"],
   ["sota-review", { startupProfile: "sota" }, "review"],
 ];

@@ -7,6 +7,9 @@ test("version-2 profile schema accepts exactly sota/workhorse and rejects role m
   const defaults = JSON.parse(await readFile(DEFAULT_CONFIG_PATH, "utf8"));
   assert.equal(validateConfig(defaults, DEFAULT_CONFIG_PATH, { partial: false }).version, 2);
   assert.deepEqual(Object.keys(defaults.profiles).sort(), ["sota", "workhorse"]);
+  assert.equal(defaults.profiles.sota.architect.model, "claude-agent-sdk/claude-fable-5");
+  assert.equal(defaults.profiles.workhorse.architect.model, "xai/grok-4.5");
+  assert.equal(defaults.profiles.workhorse.builder.model, "openai-codex/gpt-5.6-terra");
   assert.throws(() => validateConfig({ version: 2, roles: { scout: { model: "x/y" } } }, "bad", { partial: true }), /forbidden/);
   assert.throws(() => validateConfig({ version: 1, roles: {} }, "old", { partial: true }), /migrate/);
 });

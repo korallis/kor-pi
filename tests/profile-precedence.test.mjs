@@ -9,7 +9,7 @@ test("profile precedence: session beats startup and environment", () => {
     const resolved = resolveRunProfile(process.cwd(), { startupProfile: "workhorse", sessionProfile: "sota" });
     assert.equal(resolved.name, "sota");
     assert.equal(resolved.selectionSource, "session /kor-profile");
-    assert.equal(resolved.architect.model, "claude-bridge/claude-fable-5");
+    assert.equal(resolved.architect.model, "claude-agent-sdk/claude-fable-5");
   } finally {
     if (previous === undefined) delete process.env.KOR_PI_PROFILE; else process.env.KOR_PI_PROFILE = previous;
   }

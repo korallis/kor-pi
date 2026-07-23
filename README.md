@@ -8,10 +8,10 @@
 
 | Profile | ARCHITECT lane | BUILDER lane | Thinking | Use |
 |---|---|---|---|---|
-| `sota` (default) | `claude-bridge/claude-fable-5` | `openai-codex/gpt-5.6-sol` | xhigh / xhigh | Highest-quality planning and release work |
-| `workhorse` | `claude-bridge/claude-sonnet-5` | `openai-codex/gpt-5.6-terra` | high / high | Routine development and faster iteration |
+| `sota` (default) | `claude-agent-sdk/claude-fable-5` | `openai-codex/gpt-5.6-sol` | xhigh / xhigh | Highest-quality planning and release work |
+| `workhorse` | `xai/grok-4.5` | `openai-codex/gpt-5.6-terra` | high / high | Routine development and faster iteration |
 
-A trusted global override may configure the `workhorse` ARCHITECT lane as `xai/grok-4.5` at `high`; Terra remains the BUILDER lane. This is still one of exactly two profiles and never an automatic failover.
+The workhorse pair is Grok 4.5 plus Terra by default. It remains one of exactly two profiles and is never an automatic fallback from `sota`.
 
 ```text
 /kor-profile                 # inspect the frozen pair
@@ -68,7 +68,7 @@ Each focused/team run uses a private `/tmp/kor-pi-<run-id>/` (directory 0700; fi
 
 ## Install globally
 
-Requirements: Pi 0.81.1+, Node 22.19+, `uv`, selected model authentication, and the Claude bridge package for shipped Anthropic routes.
+Requirements: Pi 0.81.1+, Node 22.19+, `uv`, selected model authentication, and the `claude-agent-sdk-pi` package for shipped Anthropic routes.
 
 ```bash
 git clone git@github.com:korallis/kor-pi.git

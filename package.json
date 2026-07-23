@@ -1,6 +1,6 @@
 {
   "name": "kor-pi",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "A fusion-native Pi package with two configurable compute lanes, six role contracts, immutable gated writing, and complete provenance.",
   "type": "module",
   "license": "MIT",
