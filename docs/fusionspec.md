@@ -133,6 +133,7 @@ A per-role tier table re-introduces per-role model selection — the exact defec
   "maxWorkflowCalls": 64,
   "timeoutSeconds": 3600,
   "maxCorrections": 2,
+  "planOutputDir": ".kor",
   "profiles": {
     "sota": {
       "architect": { "model": "claude-agent-sdk/claude-fable-5", "thinking": "xhigh" },
@@ -143,13 +144,22 @@ A per-role tier table re-introduces per-role model selection — the exact defec
       "builder":   { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
     }
   },
-  "roles": {}
+  "roles": {
+    "scout": { "thinking": { "architect": "medium", "builder": "medium", "reducer": "medium" } },
+    "planner": { "thinking": { "reducer": "medium" } },
+    "builder": { "thinking": { "verifier": "medium", "reducer": "medium" } },
+    "reviewer": { "thinking": { "reducer": "medium" } },
+    "security-reviewer": { "thinking": { "reducer": "medium" } },
+    "documenter": { "thinking": { "reducer": "medium" } }
+  }
 }
 ```
 
+`planOutputDir` is a relative workspace path for human plan checkpoints written by `/coordinate` (default `.kor`). Authoritative shipped defaults live in `config/defaults.json`.
+
 ### 6.2 Role overrides
 
-`agents/*.md` remain the canonical prompt and capability ceilings. Optional config under `roles` may only reduce tools or tune per-lane/reducer thinking:
+`agents/*.md` remain the canonical prompt and capability ceilings. Optional config under `roles` may only reduce tools or tune per-lane/reducer/verifier thinking:
 
 ```json
 {
@@ -168,9 +178,9 @@ Rules:
 - `roles.<name>.model` is always invalid — a schema **error**, not a deprecated alias.
 - Role config cannot select a profile, lane, reducer, writer, or topology.
 - Role tools are intersected with package ceilings; never add a capability.
-- Missing role thinking inherits the selected profile lane thinking; reducer thinking inherits ARCHITECT thinking.
+- Role thinking keys are only `architect`, `builder`, `reducer`, and `verifier`. Missing lane thinking inherits the selected profile lane thinking; missing reducer/verifier thinking defaults to `medium`.
 - Topology metadata is trusted package code/metadata, not routing config.
-- Agent frontmatter contains name, description, tool ceiling, and trusted topology identifier — never model or thinking. Role bodies are composed with lane identity at execution time ("You are the ARCHITECT lane executing the SCOUT role…").
+- Agent frontmatter contains name, description, tool ceiling, and trusted topology identifier — never model or thinking. Role bodies are composed with lane identity and complementary lane briefs at execution time ("You are the ARCHITECT lane executing the SCOUT role…").
 
 ### 6.3 Provider-family registry
 
@@ -213,6 +223,8 @@ Approved project config cannot alter model identities. Role thinking overrides a
 - `/kor-routes` displays the active profile, the two compute lanes, and six topologies — never six role/model routes.
 - `/kor-doctor` validates provider extensions, model availability, family diversity, and trust sources: failures on the **active** profile are errors; failures on the inactive profile are warnings only. It identifies the active profile and shows override/trust sources.
 - `/thinking` tunes lane thinking for subsequent runs across standalone and team commands.
+- `/kor-replay <run-dir>` re-renders a finished run's mission report from `events.jsonl` + `summary.json` without spawning model children.
+- `/coordinate` accepts `--plan-only` (stop after writing a workspace plan) and `--from-plan <file>` (resume from an approved plan, skipping scout).
 - No `/route` command exists.
 
 Raw, non-command chat remains a host-model interaction; kor deterministic commands spawn the selected pair independently. A standalone harness adapter may fork a host builder session only when the host's complete provider/model identity exactly equals the effective BUILDER lane; otherwise it uses the dedicated model-keyed builder session.
@@ -276,8 +288,8 @@ Only this fused planner result may feed `/coordinate` (unless `--from-plan` supp
 3. BUILDER is the only write-capable model child and implements against the shared tree.
 4. Parent verifies the digest and reruns the unchanged gate.
 5. Gate failures re-enter the same run-scoped BUILDER writer session with a seeded correction prompt: original request, fused plan, parent-maintained `builder/learnings.md`, and the gate failure. Session resume is best-effort; the seeded prompt is the contract.
-6. After a green gate, `verifyClaims` extracts writer CLAIM lines and an ARCHITECT-family verifier confirms or refutes them; REFUTED claims force correction within the shared budget. UNVERIFIABLE does not fail the stage.
-7. One correction budget covers gate, claim, and later review corrections.
+6. Workflows that compose post-write verification (`/coordinate`, `/auto-validate`) run `verifyClaims` after a green gate: parent code extracts writer CLAIM lines and an ARCHITECT-family verifier confirms or refutes them; REFUTED claims force correction within the shared budget. UNVERIFIABLE does not fail the stage. Focused `/build` ends at the gated writer result.
+7. One correction budget covers gate, claim, and later review corrections when those stages are in scope.
 
 Builder is fusion-backed but not dual-writer: two models editing one tree is a write conflict, not fusion. The fused plan plus independent gate governance combines both models safely.
 
@@ -308,8 +320,8 @@ Same mechanics with a security contract covering project trust, config escalatio
 ### 10.1 Standalone fusion-harness compatibility
 
 - `/opinion` invokes `runPair`, rendering both independent answers with no reducer. One-lane failure may still display the surviving artifact, but status is partial/failed — never success.
-- `/fusion` invokes `fusePair` and returns the fresh attributed reduction.
-- `/auto-validate` invokes `runGatedWrite`.
+- `/fusion` invokes `fusePair` with a neutral dual-lane worker brief (not a specialist role contract) and returns the anonymized, attributed reduction.
+- `/auto-validate` invokes gated write plus claim verification on the shared primitives.
 - `/system-prompt`, `/thinking`, `/fh-reset` retain their documented interfaces.
 - Existing two-column UI, usage display, Escape behavior, session reset, and `/tmp/fusion-harness-*` compatibility remain regression contracts.
 - Profile and lane overrides affect these commands and every other kor command equally.
@@ -469,14 +481,14 @@ Project migration still requires project trust/approval and cannot migrate role 
 
 For scout, planner, reviewer, security-reviewer, and documenter assessment: both active profile identities appear in independent worker calls; both complete artifacts exist; one fresh reducer exists; fused output and provenance name both sources; a worker (after one retry) or reducer failure prevents success.
 
-For builder: gate design precedes mutation; baseline is RED; only BUILDER writes; gate hash unchanged through corrections/final validation; one BUILDER writer session persists across correction rounds; ARCHITECT triage is read-only and attributable.
+For builder: gate design precedes mutation; baseline is RED; only BUILDER writes; gate hash unchanged through corrections/final validation; one BUILDER writer session persists across correction rounds with seeded prompts and parent-maintained learnings; after a green gate, `verifyClaims` runs before reviews and REFUTED claims force correction; ARCHITECT triage is read-only and attributable.
 
 For documenter: two read-only assessments and a fresh fused plan exist; only one BUILDER-lane writer mutates; unchanged gate and repository validation rerun.
 
 ### 16.5 Command behavior
 
 - Focused roles are extension handlers, not exported prompt templates.
-- `/opinion` has two independent workers and no reducer; `/fusion` has two workers and one fresh reducer; `/auto-validate` uses the shared gated-write primitive.
+- `/opinion` has two independent workers and no reducer; `/fusion` has neutral dual-lane workers and one anonymized fresh reducer; `/auto-validate` uses the shared gated-write + claim-verification primitives; `/kor-replay` is read-only over finished artifacts.
 - `/parallel` executes one fusion cell per role within physical concurrency/call budgets; `/debate` fuses each position and uses pair-plus-reducer judging; `/coordinate` follows §10.6 exactly; `/team` never delegates orchestration to the host; typed-tool modes return logical fused results and expose no lane bypass.
 
 ### 16.6 Review and failure safety
@@ -545,7 +557,7 @@ kor-pi 3.0 is a configurable two-model fusion harness with six specialist role c
 
 - **SOTA:** Fable 5 + GPT-5.6 Sol at xhigh.
 - **Workhorse:** Grok 4.5 + GPT-5.6 Terra at high.
-- **Judgment:** two independent workers plus a fresh attributed reducer — AND, not OR.
+- **Judgment:** complementary independent workers plus an anonymized attributed reducer — AND, not OR.
 - **Action:** one gated writer governed by fused planning and immutable validation.
 - **Safety:** deterministic envelopes, explicit trust, bounded calls, complete provenance, fail-closed execution.
 

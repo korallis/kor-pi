@@ -46,10 +46,10 @@ Startup/headless selection uses `--kor-profile sota|workhorse` or `KOR_PI_PROFIL
 
 | Role | Trusted topology | Action rule |
 |---|---|---|
-| scout | `fused-read` | Two read-only investigations + fresh reducer |
-| planner | `fused-read` | Two plans + evidence-based fresh reducer |
+| scout | `fused-read` | Complementary breadth/depth investigations + anonymized reducer |
+| planner | `fused-read` | Author → red-team → revise + anonymized reducer |
 | builder | `gated-write` | ARCHITECT creates immutable RED gate; one BUILDER writer |
-| reviewer | `fused-review` | Two strict reviews + non-downgrading envelope + reducer |
+| reviewer | `fused-review` | Two strict reviews + non-downgrading envelope + anonymized reducer |
 | security-reviewer | `fused-review` | Same, with security/trust contract |
 | documenter | `fused-documentation` | Two assessments + fused plan + one documentation writer |
 
@@ -90,8 +90,8 @@ The typed `subagent` tool returns fused logical roles in single, parallel, and c
 | Build a feature or small app end to end | `/coordinate <request>` | Runs the complete discover → plan → gated build → review → docs pipeline |
 | Make a tightly scoped, well-understood change | `/build <task and acceptance criteria>` | Creates a RED gate, gives write access to one lane, and verifies the unchanged gate |
 | Understand an unfamiliar repository or bug | `/scout <question>` | Runs two read-only investigations and fuses the evidence |
-| Produce an implementation plan only | `/plan <goal>` | Produces two independent plans and a fresh fused plan without editing files |
-| Compare approaches or make a decision | `/fusion <question>` | Gets independent ARCHITECT and BUILDER answers, then reduces them |
+| Produce an implementation plan only | `/plan <goal>` | Runs generator-critic planning and an anonymized fused plan without editing files |
+| Compare approaches or make a decision | `/fusion <question>` | Neutral dual-lane briefs plus an anonymized attributed reducer |
 | Get two raw opinions without merging | `/opinion <question>` | Preserves both independent answers for direct comparison |
 | Investigate independent concerns concurrently | `/parallel --agents scout,planner <task>` | Runs multiple logical fusion cells under the physical concurrency budget |
 | Stress-test a contentious design | `/debate --agents planner,security-reviewer --rounds 2 <topic>` | Runs bounded positions and rebuttals, then a fresh fused judge |
@@ -117,13 +117,13 @@ pi
 
 What happens:
 
-1. **Scout** checks the empty repository, available tooling, and constraints.
-2. **Planner** turns the request into an evidence-based implementation plan.
+1. **Scout** maps breadth and depth with complementary lane briefs, then fuses evidence.
+2. **Planner** authors, red-teams, and revises an evidence-based plan (workspace plan checkpoint under `.kor/`).
 3. **Gate** is written and sealed before implementation; its baseline must be RED.
-4. **Builder** creates the app and tests through the single writer lane.
+4. **Builder** creates the app and tests through the single writer lane; claim verification runs after a green gate.
 5. **Gate** reruns unchanged until GREEN or the correction budget is exhausted.
-6. **Reviewer + security reviewer** inspect correctness, accessibility, persistence, dependencies, and trust boundaries.
-7. **Documenter** updates the project instructions, followed by the final unchanged gate.
+6. **Reviewer + security reviewer** inspect the code-computed changeset with complementary adversarial/fidelity briefs.
+7. **Documenter** updates the project instructions, followed by the final unchanged gate and durable `report.md`.
 
 After completion, inspect the working tree and the artifact path shown by the Deck before committing:
 
@@ -160,7 +160,7 @@ For a simpler no-build-tool prototype, replace the stack sentence with `Use one 
 
 ## KOR Mission Deck
 
-Mission Deck is the default-on, phase-aware TUI for every kor command. It renders only typed kernel events: a pipeline rail, live ARCHITECT/BUILDER cells, reducer progress, gate lifecycle, review envelopes, retries, budgets, usage, cost, cancellation, and artifact paths. Fusion uses the familiar split screen; parallel and coordinate runs use responsive active-cell grids instead of unreadable six-column layouts.
+Mission Deck is the default-on, phase-aware TUI for every kor command. It renders only typed kernel events: a stage timeline with duration/cost, model-first lane cards with plain-language activity trails, fusion receipts after anonymized reduction, gate lifecycle, both-lane review envelopes, retries, budgets, per-family cost, cancellation, and artifact paths. Fusion uses the familiar split screen; parallel and coordinate runs use responsive active-cell grids instead of unreadable six-column layouts.
 
 ```text
 /kor-ui full       # rail + live cells + profile footer (default)
@@ -168,9 +168,9 @@ Mission Deck is the default-on, phase-aware TUI for every kor command. It render
 /kor-ui off        # line logs; execution and artifacts are unchanged
 ```
 
-The Deck installs only in Pi TUI mode. Headless text degrades to safe line logs; JSON and RPC streams remain free of widget output. Tab cycles the focused active cell. Escape remains the single command-level cancellation control and terminates the complete descendant tree. Preview text is redacted before rendering; streamed thinking is proof-of-life only and is never persisted by the Deck.
+The Deck installs only in Pi TUI mode. Headless text degrades to safe line logs; JSON and RPC streams remain free of widget output. Tab cycles the focused active cell; **Ctrl+K** opens the focus overlay (full trail, preview, usage, artifacts). Escape remains the single command-level cancellation control and terminates the complete descendant tree. Preview text is redacted before rendering; streamed thinking is proof-of-life only and is never persisted by the Deck.
 
-The footer is profile-forward while active (`sota · Fable + Sol · calls/cost/context`) and recalls the last terminal result while idle. Durable completion panels remain in transcript scrollback, and full evidence remains in private `/tmp/kor-pi-*` artifacts.
+The footer is profile-forward while active (stage status, call budget, per-family cost split, tokens, elapsed, context) with the hint `⇥ focus · ^K inspect · esc cancel`, and recalls the last terminal result while idle. End-of-run panels render a structured mission report; durable `report.md` and `events.jsonl` remain in the private `/tmp/kor-pi-*` run directory. Replay a finished report with `/kor-replay <run-dir>`.
 
 ### What the TUI looks like
 
@@ -203,7 +203,7 @@ These representative screenshots are generated from the production `MissionDeck`
 | `⛔` | Failed or timed out |
 | `⊘` | Cancelled/stopped |
 
-A child marked `completed` has finished its process; it is not treated as `passed` until the relevant gate or review verdict says so. Press **Tab** to focus another active cell. Press **Escape** to cancel the whole active workflow and its descendant processes.
+A child marked `completed` has finished its process; it is not treated as `passed` until the relevant gate or review verdict says so. Press **Tab** to focus another active cell; **Ctrl+K** to inspect the focused lane. Press **Escape** to cancel the whole active workflow and its descendant processes.
 
 ## Kernel and artifacts
 

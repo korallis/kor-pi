@@ -6,7 +6,7 @@ Preserved fusion-harness contracts:
 
 - Two independent ARCHITECT/BUILDER compute lanes
 - `/opinion`, `/fusion`, `/auto-validate`, `/system-prompt`, `/thinking`, `/fh-reset`
-- Fresh critical reduction with source attribution
+- Fresh critical reduction with anonymized source attribution (order-swapped [SOURCE A]/[SOURCE B], re-attributed in provenance)
 - Gate-first builder work and bounded correction
 - Clean-room provider-specific Pi children
 - Escape/process-tree cancellation

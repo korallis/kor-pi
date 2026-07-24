@@ -16,6 +16,8 @@ Reviewer/security-reviewer retain `bash` to run non-destructive checks. **Bash i
 
 Before builder mutation, ARCHITECT designs an executable gate. Parent code writes it to the private run directory, hashes it, changes it to mode 0400, and requires baseline RED. Each execution verifies the digest and runs a fresh private snapshot. Every build/review correction and final documentation state uses unchanged authoritative bytes. Missing `uv`, timeout, cancellation, baseline-green, digest mismatch, or final failure closes the run.
 
+After a green gate, parent code extracts writer CLAIM lines and an ARCHITECT-family read-only verifier returns CONFIRMED/REFUTED/UNVERIFIABLE; REFUTED claims re-enter the shared correction budget before reviews. Writer prose is never treated as proof of pass.
+
 Generated validators are executable code. Their contract requires deterministic local non-destructive checks, but users should inspect artifacts and use OS isolation where required.
 
 ## Non-downgrading review envelopes

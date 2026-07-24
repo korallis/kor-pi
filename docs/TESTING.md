@@ -8,12 +8,15 @@ Verified on 2026-07-23 from `/Users/leebarry/Projects/kor-pi`.
 bun run test
 ```
 
-Use `bun run test`, not `bun test`: the latter invokes Bun's test runner directly and skips typecheck, static validation, and RPC smoke. The full suite performs strict TypeScript checking, static architecture/config validation, **45 behavioral tests across 14 test files**, and Pi RPC discovery of **23 commands/resources from one bootstrap**. The behavioral runner fails if packaging omits every test; published tarballs include the suite so installation cannot report a false zero-test pass.
+Use `bun run test`, not `bun test`: the latter invokes Bun's test runner directly and skips typecheck, static validation, and RPC smoke. The full suite performs strict TypeScript checking, static architecture/config validation, **62 behavioral tests across 19 test files**, and Pi RPC discovery of **23 commands/resources from one bootstrap**. The behavioral runner fails if packaging omits every test; published tarballs include the suite so installation cannot report a false zero-test pass.
 
 Behavioral coverage includes:
 
 - Mission Deck event contract, JSONL streaming mapping, secret redaction, subscriber fault isolation, and listener leak disposal
 - responsive snapshot/property rendering at 50/80/100/120/140/220 columns, ANSI width clamps, monochrome semantics, focus, 250 ms throttle, timer cleanup, and headless degradation
+- Mission Deck 2.0 model-first cards, fusion receipts, activity trails, and focus-overlay contract
+- complementary lane briefs, anonymized order-swapped reduction, agreement-aware reducer thinking, and fusion-header fail-closed parse
+- claim verification (CONFIRMED/REFUTED/UNVERIFIABLE), plan-file checkpoints, seeded correction/learnings contracts, and durable mission `report.md`
 - version-2 schema, profile selection precedence, SOTA/workhorse pairs, Grok thinking ceiling, and cross-family validation
 - version-1 migration, project trust, role tool ceilings, and escalation rejection
 - authoritative review envelope union, seeded BLOCKER non-downgrade, and `PASS WITH NOTES`
@@ -33,9 +36,13 @@ bun audit
 
 The 2026-07-23 security sweep also verified a fresh-copy `bun install --frozen-lockfile`, full `bun run test`, Bun-native test compatibility, package dry-run, native advisory audit, registry signatures/attestations, ShellCheck, and high-confidence secret history scan. See [`validation/security-sweep-3.0.1.md`](../validation/security-sweep-3.0.1.md).
 
+## Fusion intelligence + Mission Deck 2.0 evidence
+
+Provider-free mechanical gates and production-renderer Mission Deck screenshots for the intelligence redesign are indexed under [`validation/run-1/EVIDENCE.md`](../validation/run-1/EVIDENCE.md). Live provider matrix re-runs remain blocked without credentials and are not claimed there.
+
 ## Mission Deck end-to-end evidence
 
-The provider-free suite uses recorded/fake Pi JSONL streams containing `message_update`, `tool_execution_start`, `tool_execution_update`, `tool_execution_end`, and `message_end`. It proves that streamed deltas provide proof-of-life while usage remains counted once from completion. Snapshot tests cover full/compact/off, rail, live lanes, sealed RED/GREEN gate state, envelope severity chips, cancellation glyphs, resize tiers, and monochrome output.
+The provider-free suite uses recorded/fake Pi JSONL streams containing `message_update`, `tool_execution_start`, `tool_execution_update`, `tool_execution_end`, and `message_end`. It proves that streamed deltas provide proof-of-life while usage remains counted once from completion. Snapshot tests cover full/compact/off, rail, live lanes, sealed RED/GREEN gate state, envelope severity chips, cancellation glyphs, resize tiers, monochrome output, and Mission Deck 2.0 cards/receipts/overlay contracts.
 
 Real `/tmp/kor-pi-*` runs listed below remain valid execution evidence. New runs record `{ "ui": { "mode": "full", "deck": "kor-mission-deck" } }` in `routes.json`; Mission Deck itself writes nothing and persists no streamed thinking. Global RPC smoke verifies that default Deck registration does not corrupt JSON/RPC and that `/kor-ui` is discoverable from the single bootstrap.
 

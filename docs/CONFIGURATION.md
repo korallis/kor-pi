@@ -25,12 +25,16 @@ kor-pi has two whole-pair profiles. Profiles select compute; roles remain model-
   },
   "roles": {
     "scout": { "thinking": { "architect": "medium", "builder": "medium", "reducer": "medium" } },
-    "builder": { "thinking": { "verifier": "medium", "reducer": "medium" } }
+    "planner": { "thinking": { "reducer": "medium" } },
+    "builder": { "thinking": { "verifier": "medium", "reducer": "medium" } },
+    "reviewer": { "thinking": { "reducer": "medium" } },
+    "security-reviewer": { "thinking": { "reducer": "medium" } },
+    "documenter": { "thinking": { "reducer": "medium" } }
   }
 }
 ```
 
-`planOutputDir` is a relative workspace path for human plan checkpoints (default `.kor`). Role thinking may tune `architect`, `builder`, `reducer`, and `verifier` only — never models.
+`planOutputDir` is a relative workspace path for human plan checkpoints (default `.kor`). Role thinking may tune `architect`, `builder`, `reducer`, and `verifier` only — never models. Missing reducer/verifier thinking defaults to `medium`. Authoritative package defaults are `config/defaults.json`.
 
 Profile names are fixed. A profile must define both lanes with valid `provider/model` identities. Identical lanes are invalid. Shipped/project pairs must be cross-family. A known same-family explicit user override is accepted only with a prominent warning. There is no automatic model fallback.
 
@@ -107,6 +111,6 @@ Mission Deck is enabled by default and requires no package or project flag. Pres
 /kor-ui off         # disable widget; use safe line logs where applicable
 ```
 
-The selected mode is included in each run's frozen `routes.json` UI field. TUI components are installed only when Pi reports `ctx.mode === "tui"`. Headless text uses line logs on stderr; JSON and RPC do not receive terminal widgets. Preview redaction is mandatory in every mode, and streamed thinking/text is not persisted by the Deck.
+The selected mode is included in each run's frozen `routes.json` UI field. TUI components are installed only when Pi reports `ctx.mode === "tui"`. Headless text uses line logs on stderr; JSON and RPC do not receive terminal widgets. Preview redaction is mandatory in every mode, and streamed thinking/text is not persisted by the Deck. Presentation details (model-first cards, fusion receipts, Ctrl+K overlay, per-family footer costs) are documented in the README Mission Deck section; none of them are configuration keys.
 
 Responsive layout is automatic: wide cell grid at 140 columns, one detailed cell plus compact roster at 100–139, stacked cells at 70–99, and a condensed active-lane view below 70. There is no configuration that permits TUI code to spawn children or write artifacts.
