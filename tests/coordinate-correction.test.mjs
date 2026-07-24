@@ -14,11 +14,18 @@ test("coordinate uses one shared correction cap for gate and review failures", (
 test("coordinate review corrections are seeded with request, plan, and learnings", async () => {
   assert.match(source, /buildReviewCorrectionPrompt/);
   assert.match(source, /persistWriterSession: true/);
+  assert.match(source, /STATUS:\\n\$\{changeset\.status/);
+  assert.match(source, /changeset = await fusion\.collectChangeSet\(run\)/);
+  assert.match(source, /Post-correction changeset/);
   const kernel = await readFile(new URL("../extensions/kernel/index.ts", import.meta.url), "utf8");
   assert.match(kernel, /buildCorrectionPrompt/);
   assert.match(kernel, /ORIGINAL REQUEST/);
   assert.match(kernel, /LEARNINGS FROM PRIOR ROUNDS|LEARNINGS:/);
   assert.match(kernel, /builder\/learnings\.md/);
+  assert.match(kernel, /ls-files.*--others|--others.*--exclude-standard/);
+  assert.match(kernel, /changeset-status\.txt/);
+  assert.match(kernel, /if \(options\.persistWriterSession\)/);
+  assert.doesNotMatch(kernel, /persistWriterSession && run\.writerSessionId\) args\.push\("--session"/);
 });
 
 test("coordinate completion executes a fail-closed gate, review, evidence, and documentation matrix", () => {

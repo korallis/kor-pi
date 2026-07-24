@@ -26,6 +26,8 @@ test("kernel composes lane briefs and planner generator-critic", async () => {
   const source = await import("node:fs/promises").then((fs) => fs.readFile(new URL("../extensions/kernel/index.ts", import.meta.url), "utf8"));
   assert.match(source, /Lane brief:/);
   assert.match(source, /runPlannerGeneratorCritic/);
+  assert.match(source, /usesPlannerGeneratorCritic/);
+  assert.match(source, /stage === "planner" \|\| stage\.startsWith\("planner\/"\)/);
   assert.match(source, /red-team/);
   assert.match(source, /breadth map/);
   assert.match(source, /depth trace/);

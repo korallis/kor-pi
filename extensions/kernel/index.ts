@@ -366,6 +366,11 @@ function effectiveTools(role: AgentConfig, lane: LaneName, allowWrite: boolean):
   return readOnly.filter((tool) => tool !== "bash");
 }
 function callModel(run: RunContext, lane: LaneName): LaneConfig { return run.profile[lane]; }
+function usesPlannerGeneratorCritic(roleName: RoleName, stage: string): boolean {
+  if (roleName !== "planner") return false;
+  if (stage.includes("symmetric")) return false;
+  return stage === "planner" || stage.startsWith("planner/");
+}
 
 export class FusionKernel {
   readonly resolveOptions: ResolveOptions;
@@ -453,8 +458,11 @@ export class FusionKernel {
       thinking, tools, attempt, activityPhrase: phrase,
     });
     const args = ["--mode", "json", "-p", "--no-skills", "--no-extensions", "--no-context-files"];
-    if (options.persistWriterSession && run.writerSessionId) args.push("--session", run.writerSessionId);
-    else args.push("--no-session");
+    if (options.persistWriterSession) {
+      if (run.writerSessionId) args.push("--session", run.writerSessionId);
+    } else {
+      args.push("--no-session");
+    }
     const extension = PROVIDER_EXTENSIONS[model.model.split("/")[0]];
     if (extension && fs.existsSync(extension)) args.push("--extension", extension);
     args.push("--model", model.model, "--thinking", thinking, "--tools", tools.join(","));
@@ -577,7 +585,7 @@ export class FusionKernel {
     run.stageStartedAt.set(stage, Date.now());
     emit(run, "stage-start", { stage, role: roleName, topology: role.topology });
     try {
-      if (roleName === "planner" && !stage.includes("symmetric")) {
+      if (usesPlannerGeneratorCritic(roleName, stage)) {
         return await this.runPlannerGeneratorCritic(run, role, task, stage, tools);
       }
       const architectTask = roleName === "scout"
@@ -878,14 +886,35 @@ export class FusionKernel {
     if (status.code !== 0 && /not a git repository/i.test(`${status.stderr}${status.stdout}`)) {
       const listing = await runProcess("ls", ["-la"], { cwd: run.cwd, timeoutMs: 15_000, signal: run.signal });
       const changeset: ChangeSet = { status: listing.stdout, stat: "(non-git workspace; file listing)", diff: "", warning: "non-git workspace; reviewers receive mtime listing" };
+      await writeArtifact(run, "builder/changeset-status.txt", changeset.status || "(empty)");
       await writeArtifact(run, "builder/changeset-stat.txt", `${changeset.warning}\n${changeset.stat}\n`);
       run.changesetStat = changeset.stat;
       return changeset;
     }
     const stat = await runProcess("git", ["diff", "--stat", "HEAD"], { cwd: run.cwd, timeoutMs: 30_000, signal: run.signal });
     const diffRaw = await runProcess("git", ["diff", "HEAD"], { cwd: run.cwd, timeoutMs: 60_000, signal: run.signal });
-    const truncated = truncateWithNote(diffRaw.stdout, DIFF_TRUNCATION_CHARS, "changeset.diff");
-    const changeset: ChangeSet = { status: status.stdout, stat: stat.stdout, diff: truncated.text, warning: truncated.truncated ? "diff truncated" : undefined };
+    const untrackedList = await runProcess("git", ["ls-files", "--others", "--exclude-standard"], { cwd: run.cwd, timeoutMs: 30_000, signal: run.signal });
+    const untrackedPaths = untrackedList.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
+    const untrackedPatches: string[] = [];
+    for (const file of untrackedPaths.slice(0, 40)) {
+      const nullDevice = process.platform === "win32" ? "NUL" : "/dev/null";
+      const patch = await runProcess("git", ["diff", "--no-index", "--", nullDevice, file], { cwd: run.cwd, timeoutMs: 30_000, signal: run.signal });
+      if (patch.stdout.trim()) untrackedPatches.push(patch.stdout.trimEnd());
+      else untrackedPatches.push(`diff --git a/${file} b/${file}\nnew file\n--- /dev/null\n+++ b/${file}\n(unreadable, binary, or empty)`);
+    }
+    const combinedDiff = [diffRaw.stdout.trimEnd(), ...untrackedPatches].filter(Boolean).join("\n");
+    const truncated = truncateWithNote(combinedDiff, DIFF_TRUNCATION_CHARS, "changeset.diff");
+    let enrichedStat = stat.stdout.trimEnd();
+    if (untrackedPaths.length) {
+      const listing = untrackedPaths.map((entry) => ` ${entry}`).join("\n");
+      enrichedStat = `${enrichedStat}${enrichedStat ? "\n\n" : ""}Untracked (${untrackedPaths.length}):\n${listing}`;
+    }
+    const warnings = [
+      truncated.truncated ? "diff truncated" : undefined,
+      untrackedPaths.length > 40 ? `untracked listing capped at 40 of ${untrackedPaths.length}` : undefined,
+    ].filter(Boolean).join("; ") || undefined;
+    const changeset: ChangeSet = { status: status.stdout, stat: enrichedStat, diff: truncated.text, warning: warnings };
+    await writeArtifact(run, "builder/changeset-status.txt", changeset.status || "(empty status)");
     await writeArtifact(run, "builder/changeset-stat.txt", changeset.stat || "(no diffstat)");
     await writeArtifact(run, "builder/changeset.diff", changeset.diff || "(empty diff)");
     run.changesetStat = changeset.stat;

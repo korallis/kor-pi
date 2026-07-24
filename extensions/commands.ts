@@ -422,7 +422,7 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
         if (rerun.code !== 0) throw new Error("immutable gate failed after claim correction");
         verified = await fusion.verifyClaims(run, writer);
       }
-      const changeset = await fusion.collectChangeSet(run);
+      let changeset = await fusion.collectChangeSet(run);
       const acceptance = extractAcceptanceCriteria(planText);
       let correctness: ReviewResult; let security: ReviewResult;
       while (true) {
@@ -431,6 +431,7 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
           `REQUEST:\n${task || "(from approved plan)"}`,
           `ACCEPTANCE CRITERIA:\n${acceptance}`,
           `GATE: GREEN digest #${gate.digest.slice(0, 12)}`,
+          `STATUS:\n${changeset.status || "(empty)"}`,
           `DIFFSTAT:\n${changeset.stat || "(empty)"}`,
           `DIFF:\n${changeset.diff || "(empty)"}`,
         ].join("\n\n");
@@ -453,6 +454,9 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
         });
         if (writer.exitCode !== 0) throw new Error("review correction writer failed");
         const rerun = await runUvGate(gate.path, run.cwd, run.signal, gate.digest); await writeArtifact(run, `builder/gate-review-correction-${corrections}.txt`, `exit ${rerun.code}\n${rerun.stdout}${rerun.stderr}`); if (rerun.code !== 0) throw new Error("immutable gate failed after review correction");
+        changeset = await fusion.collectChangeSet(run);
+        learnings = `${learnings}- Post-correction changeset: ${changeset.stat.trim() || "(empty)"}\n`;
+        await writeArtifact(run, "builder/learnings.md", learnings);
       }
       const docs = await fusion.runFusedDocumentation(run, task || planText, `Gate PASS; correctness ${correctness.envelope.verdict}; security ${security.envelope.verdict}`, { path: gate.path, digest: gate.digest });
       const documentationCompleted = docs.writer.exitCode === 0 && Boolean(docs.writer.text.trim());
