@@ -17,8 +17,36 @@ import {
   resolveRunProfile,
 } from "../config.ts";
 import { getMissionUiMode, missionEvents, redactPreview, type KorEvent } from "../tui/events.ts";
+import {
+  activityPhrase,
+  agreementSignal,
+  appendLearningBullet,
+  buildCorrectionPrompt,
+  collapseToolEvents,
+  extractClaims,
+  formatFusionReceipt,
+  parseFusionHeader,
+  reducerLaneForStage,
+  reducerOrder,
+  truncateWithNote,
+  DIFF_TRUNCATION_CHARS,
+  type ClaimVerdict,
+  type ChangeSet,
+  type FusionSummary,
+} from "./intelligence.ts";
+import { buildMissionReport, listArtifactNames } from "./report.ts";
 
 export const READ_ONLY_TOOLS = ["read", "grep", "find", "ls"] as const;
+export {
+  activityPhrase,
+  agreementSignal,
+  buildCorrectionPrompt,
+  collapseToolEvents,
+  extractClaims,
+  formatFusionReceipt,
+  parseFusionHeader,
+  reducerOrder,
+} from "./intelligence.ts";
 export const PASSING_VERDICTS = ["PASS", "PASS WITH NOTES"] as const;
 export type ReviewVerdict = "PASS" | "PASS WITH NOTES" | "FAIL";
 
@@ -49,6 +77,8 @@ export interface ReviewContract { verdict: ReviewVerdict; findings: ReviewFindin
 export interface ReviewEnvelope extends ReviewContract { laneVerdicts: { architect: ReviewVerdict; builder: ReviewVerdict }; authoritative: true; }
 export interface ReviewResult extends FusedResult { envelope: ReviewEnvelope; }
 export interface GateResult { ok: boolean; path: string; digest: string; baseline: ProcessResult; final: ProcessResult; writer: LaneResult; corrections: number; }
+export interface ClaimVerificationResult { claims: ClaimVerdict[]; refuted: ClaimVerdict[]; path: string; }
+export interface FusionReceipt { stage: string; summary: FusionSummary; order: ["a", "b"] | ["b", "a"]; reducerLane: LaneName; }
 
 export interface RunContext {
   id: string;
@@ -64,6 +94,15 @@ export interface RunContext {
   writerActive: boolean;
   startedAt: string;
   eventSequence: number;
+  writerSessionId?: string;
+  activityBuffers: Map<string, string[]>;
+  activityLastEmit: Map<string, number>;
+  fusionReceipts: FusionReceipt[];
+  stageStartedAt: Map<string, number>;
+  envelopes: Array<{ stage: string; verdict: string; laneVerdicts?: { architect: string; builder: string }; blocker?: number; high?: number; requiredFixes?: number }>;
+  gateMeta?: { digest?: string; baseline?: string; final?: string; corrections?: number };
+  changesetStat?: string;
+  requestText: string;
 }
 interface CallRecord {
   id: string;
@@ -89,6 +128,9 @@ interface RunLaneOptions {
   allowWrite?: boolean;
   attempt?: number;
   systemPrompt?: string;
+  thinkingOverride?: ThinkingLevel;
+  persistWriterSession?: boolean;
+  skipLaneBrief?: boolean;
 }
 
 const ROOT = fs.existsSync("/tmp") ? "/tmp" : os.tmpdir();
@@ -108,14 +150,30 @@ export function providerExtensionPath(provider: string): string | undefined {
 /** The kernel is the sole event emitter; views subscribe without influencing execution. */
 function emit(run: RunContext, kind: KorEvent["kind"], payload: Record<string, unknown>): void {
   run.eventSequence += 1;
-  missionEvents.publish({
+  const event = {
     kind, runId: run.id, workflow: run.workflow, timestamp: new Date().toISOString(), sequence: run.eventSequence, payload,
-  } as KorEvent);
+  } as KorEvent;
+  missionEvents.publish(event);
+  void appendArtifact(run, "events.jsonl", `${JSON.stringify(event)}\n`).catch(() => {
+    /* persistence is best-effort; live bus already delivered */
+  });
 }
 
-function toolEventLabel(event: any): string {
-  const args = event?.args && typeof event.args === "object" ? Object.values(event.args).find((value) => typeof value === "string") : undefined;
-  return redactPreview(`${event?.toolName ?? "tool"}${args ? ` ${args}` : ""}`, 160);
+function toolEventLabel(event: { toolName?: string; args?: Record<string, unknown> }): string {
+  const args = event.args && typeof event.args === "object"
+    ? Object.values(event.args).find((value): value is string => typeof value === "string")
+    : undefined;
+  return redactPreview(`${event.toolName ?? "tool"}${args ? ` ${args}` : ""}`, 160);
+}
+
+function emitLaneActivity(run: RunContext, callId: string, phrase?: string): void {
+  const labels = run.activityBuffers.get(callId) ?? [];
+  const trail = collapseToolEvents(labels);
+  const now = Date.now();
+  const last = run.activityLastEmit.get(callId) ?? 0;
+  if (now - last < 250 && !phrase) return;
+  run.activityLastEmit.set(callId, now);
+  emit(run, "lane-activity", { callId, trail, phrase });
 }
 
 export class Semaphore {
@@ -277,18 +335,26 @@ function piInvocation(args: string[]): { command: string; args: string[] } {
   if (script && looksLikePiRunner && !script.startsWith("/$bunfs/") && fs.existsSync(script)) return { command: process.execPath, args: [script, ...args] };
   return /^(node|bun)(\.exe)?$/i.test(path.basename(process.execPath)) ? { command: "pi", args } : { command: process.execPath, args };
 }
-function finalText(message: any): string | undefined {
-  if (message?.role !== "assistant" || !Array.isArray(message.content)) return undefined;
-  const parts = message.content.filter((part: any) => part.type === "text" && typeof part.text === "string").map((part: any) => part.text);
+interface AssistantMessage {
+  role?: string;
+  content?: Array<{ type?: string; text?: string }>;
+  usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } };
+  stopReason?: string;
+  errorMessage?: string;
+}
+function finalText(message: AssistantMessage): string | undefined {
+  if (message.role !== "assistant" || !Array.isArray(message.content)) return undefined;
+  const parts = message.content.filter((part) => part.type === "text" && typeof part.text === "string").map((part) => part.text as string);
   return parts.length ? parts.join("\n") : undefined;
 }
 function resultSucceeded(result: LaneResult): boolean {
   return result.exitCode === 0 && !["error", "aborted"].includes(result.stopReason ?? "") && result.text.trim().length > 0;
 }
 function errorFor(result: LaneResult): string { return result.errorMessage || result.stderr.trim() || `exit ${result.exitCode}`; }
-function roleThinking(run: RunContext, role: RoleName, lane: LaneName | "reducer"): ThinkingLevel {
-  const tuned = run.profile.config.roles[role]?.thinking?.[lane];
+function roleThinking(run: RunContext, role: RoleName, lane: LaneName | "reducer" | "verifier"): ThinkingLevel {
+  const tuned = run.profile.config.roles[role]?.thinking?.[lane === "verifier" ? "verifier" : lane === "reducer" ? "reducer" : lane];
   if (tuned) return tuned;
+  if (lane === "reducer" || lane === "verifier") return "medium";
   return lane === "builder" ? run.profile.builder.thinking : run.profile.architect.thinking;
 }
 function effectiveTools(role: AgentConfig, lane: LaneName, allowWrite: boolean): string[] {
@@ -317,6 +383,8 @@ export class FusionKernel {
       agents: new Map(discovery.agents.map((agent) => [agent.name, agent])),
       signal, callCount: 0, calls: [], semaphore: new Semaphore(profile.config.maxParallel), writerActive: false,
       startedAt: new Date().toISOString(), eventSequence: 0,
+      activityBuffers: new Map(), activityLastEmit: new Map(), fusionReceipts: [], stageStartedAt: new Map(),
+      envelopes: [], requestText: request,
     };
     this.lastRun = run;
     await Promise.all([
@@ -335,9 +403,11 @@ export class FusionKernel {
         warnings: profile.warnings,
         ui: { mode: getMissionUiMode(), deck: "kor-mission-deck" },
         frozenAt: run.startedAt,
+        reducerPolicy: { anonymized: true, orderSeededByRunId: true, alternatesFamily: true },
       }),
       writeJson(run, "manifest.json", { id, workflow, cwd: run.cwd, createdAt: run.startedAt, partial: false }),
       writeArtifact(run, "calls.jsonl", ""),
+      writeArtifact(run, "events.jsonl", ""),
     ]);
     emit(run, "run-start", {
       profile: profile.name, architect: profile.architect.model, builder: profile.builder.model,
@@ -358,7 +428,13 @@ export class FusionKernel {
     const release = await run.semaphore.acquire();
     const attempt = options.attempt ?? 1;
     const model = callModel(run, options.lane);
-    const thinking = roleThinking(run, options.role.name, options.role.name === "builder" && options.lane === "builder" ? "builder" : options.lane);
+    const thinkingLane: LaneName | "reducer" | "verifier" = options.thinkingOverride
+      ? options.lane
+      : options.stage.includes("reducer") ? "reducer"
+        : options.stage.includes("verify-claims") ? "verifier"
+          : options.role.name === "builder" && options.lane === "builder" ? "builder"
+            : options.lane;
+    const thinking = options.thinkingOverride ?? roleThinking(run, options.role.name, thinkingLane);
     const tools = options.tools ?? effectiveTools(options.role, options.lane, Boolean(options.allowWrite));
     const wantsWrite = tools.some((tool) => WRITE_TOOLS.has(tool));
     if (wantsWrite && (!options.allowWrite || options.lane !== "builder" || !["builder", "documenter"].includes(options.role.name))) {
@@ -367,21 +443,30 @@ export class FusionKernel {
     if (wantsWrite && run.writerActive) { release(); throw new Error(`concurrent writer overlap rejected`); }
     if (wantsWrite) run.writerActive = true;
     const callId = randomUUID();
+    run.activityBuffers.set(callId, []);
+    const phrase = activityPhrase({
+      stage: options.stage, role: options.role.name, lane: options.lane, status: "starting",
+      brief: options.lane === "architect" ? options.role.briefs.architect : options.role.briefs.builder,
+    });
     emit(run, "lane-spawn", {
       callId, stage: options.stage, lane: options.lane, role: options.role.name, model: model.model,
-      thinking, tools, attempt,
+      thinking, tools, attempt, activityPhrase: phrase,
     });
-    const args = ["--mode", "json", "-p", "--no-session", "--no-skills", "--no-extensions", "--no-context-files"];
+    const args = ["--mode", "json", "-p", "--no-skills", "--no-extensions", "--no-context-files"];
+    if (options.persistWriterSession && run.writerSessionId) args.push("--session", run.writerSessionId);
+    else args.push("--no-session");
     const extension = PROVIDER_EXTENSIONS[model.model.split("/")[0]];
     if (extension && fs.existsSync(extension)) args.push("--extension", extension);
     args.push("--model", model.model, "--thinking", thinking, "--tools", tools.join(","));
     const promptDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "kor-pi-prompt-"));
     const promptPath = path.join(promptDir, "system.md");
+    const brief = options.skipLaneBrief ? "" : (options.lane === "architect" ? options.role.briefs.architect : options.role.briefs.builder);
     const system = options.systemPrompt ?? [
       `You are the ${options.lane.toUpperCase()} compute lane executing the ${options.role.name.toUpperCase()} role.`,
       `Your lane identity is compute provenance, not a role identity. Follow the role contract exactly.`,
       options.role.systemPrompt,
-    ].join("\n\n");
+      brief ? `Lane brief:\n${brief}` : "",
+    ].filter(Boolean).join("\n\n");
     await fs.promises.writeFile(promptPath, system, { mode: 0o600 });
     args.push("--append-system-prompt", promptPath, `Task: ${options.task}`);
     const started = Date.now();
@@ -394,9 +479,12 @@ export class FusionKernel {
         const child = spawn(invocation.command, invocation.args, { cwd: run.cwd, shell: false, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, PI_OFFLINE: "1" } });
         const parse = (line: string) => {
           if (!line.trim()) return;
-          let event: any; try { event = JSON.parse(line); } catch { return; }
-          if (event.type === "message_update" && event.message?.role === "assistant") {
-            const update = event.assistantMessageEvent ?? {};
+          let event: Record<string, unknown>; try { event = JSON.parse(line) as Record<string, unknown>; } catch { return; }
+          if (event.type === "session" && typeof event.id === "string" && options.persistWriterSession && !run.writerSessionId) {
+            run.writerSessionId = event.id;
+          }
+          if (event.type === "message_update" && (event.message as AssistantMessage | undefined)?.role === "assistant") {
+            const update = (event.assistantMessageEvent ?? {}) as { type?: string; delta?: string };
             if (update.type === "thinking_delta") emit(run, "lane-stream", { callId, state: "thinking", preview: redactPreview(update.delta) });
             else if (update.type === "text_delta") emit(run, "lane-stream", { callId, state: "responding", preview: redactPreview(update.delta) });
             else if (update.type === "toolcall_delta") emit(run, "lane-stream", { callId, state: "responding", preview: "preparing tool call" });
@@ -404,7 +492,14 @@ export class FusionKernel {
           }
           if (event.type === "tool_execution_start" || event.type === "tool_execution_update" || event.type === "tool_execution_end") {
             const phase = event.type === "tool_execution_start" ? "start" : event.type === "tool_execution_end" ? "end" : "update";
-            emit(run, "lane-tool", { callId, phase, label: toolEventLabel(event) });
+            const label = toolEventLabel(event as { toolName?: string; args?: Record<string, unknown> });
+            emit(run, "lane-tool", { callId, phase, label });
+            const buffer = run.activityBuffers.get(callId) ?? [];
+            if (phase === "start" || phase === "end") {
+              buffer.push(label);
+              run.activityBuffers.set(callId, buffer.slice(-30));
+              emitLaneActivity(run, callId, phrase);
+            }
             return;
           }
           if (event.type === "agent_settled") {
@@ -412,12 +507,13 @@ export class FusionKernel {
             return;
           }
           if (event.type !== "message_end" || !event.message) return;
-          const candidate = finalText(event.message); if (candidate !== undefined) text = candidate;
-          if (event.message.role === "assistant") {
+          const message = event.message as AssistantMessage;
+          const candidate = finalText(message); if (candidate !== undefined) text = candidate;
+          if (message.role === "assistant") {
             // Usage is counted exactly once from message_end; streamed deltas never touch the ledger.
-            usage.turns += 1; usage.input += event.message.usage?.input ?? 0; usage.output += event.message.usage?.output ?? 0;
-            usage.cacheRead += event.message.usage?.cacheRead ?? 0; usage.cacheWrite += event.message.usage?.cacheWrite ?? 0; usage.cost += event.message.usage?.cost?.total ?? 0;
-            stopReason = event.message.stopReason ?? stopReason; errorMessage = event.message.errorMessage ?? errorMessage;
+            usage.turns += 1; usage.input += message.usage?.input ?? 0; usage.output += message.usage?.output ?? 0;
+            usage.cacheRead += message.usage?.cacheRead ?? 0; usage.cacheWrite += message.usage?.cacheWrite ?? 0; usage.cost += message.usage?.cost?.total ?? 0;
+            stopReason = message.stopReason ?? stopReason; errorMessage = message.errorMessage ?? errorMessage;
           }
         };
         const cancel = () => { cancelled = true; terminateProcessTree(child); };
@@ -478,11 +574,21 @@ export class FusionKernel {
   async runPair(run: RunContext, roleName: RoleName, task: string, stage: string = roleName): Promise<PairResult> {
     const role = this.agent(run, roleName);
     const tools = effectiveTools(role, "architect", false);
+    run.stageStartedAt.set(stage, Date.now());
     emit(run, "stage-start", { stage, role: roleName, topology: role.topology });
     try {
+      if (roleName === "planner" && !stage.includes("symmetric")) {
+        return await this.runPlannerGeneratorCritic(run, role, task, stage, tools);
+      }
+      const architectTask = roleName === "scout"
+        ? `${task}\n\nLane focus: breadth map — architecture, conventions, tests, risks.`
+        : task;
+      const builderTask = roleName === "scout"
+        ? `${task}\n\nLane focus: depth trace — exact feature path and touch points end-to-end.`
+        : task;
       const [architect, builder] = await Promise.all([
-        this.laneWithRetry(run, { role, lane: "architect", task, stage: `${stage}-architect`, tools }),
-        this.laneWithRetry(run, { role, lane: "builder", task, stage: `${stage}-builder`, tools }),
+        this.laneWithRetry(run, { role, lane: "architect", task: architectTask, stage: `${stage}-architect`, tools }),
+        this.laneWithRetry(run, { role, lane: "builder", task: builderTask, stage: `${stage}-builder`, tools }),
       ]);
       await Promise.all([
         writeArtifact(run, `${stage}/architect.${role.topology === "fused-review" ? "json" : "md"}`, architect.text),
@@ -490,27 +596,123 @@ export class FusionKernel {
       ]);
       return { architect, builder, partial: false };
     } catch (error) {
-      emit(run, "stage-done", { stage, ok: false });
+      emit(run, "stage-done", { stage, ok: false, durationMs: Date.now() - (run.stageStartedAt.get(stage) ?? Date.now()), cost: 0 });
       throw error;
     }
   }
 
-  async reducePair(run: RunContext, roleName: RoleName, pair: PairResult, stage: string = roleName, instruction = "Fuse these independent results"): Promise<LaneResult> {
+  private async runPlannerGeneratorCritic(run: RunContext, role: AgentConfig, task: string, stage: string, tools: string[]): Promise<PairResult> {
+    const author = await this.laneWithRetry(run, {
+      role, lane: "architect", tools, stage: `${stage}-architect`,
+      task: `${task}\n\nAuthor a complete implementation-ready plan.`,
+    });
+    await writeArtifact(run, `${stage}/architect.md`, author.text);
+    const critique = await this.laneWithRetry(run, {
+      role, lane: "builder", tools, stage: `${stage}-builder-red-team`,
+      task: `${task}\n\nRed-team this plan. Attack missing behavior, wrong assumptions, format/API errors, and cheaper alternatives. List numbered objections with evidence.\n\nPLAN UNDER REVIEW:\n${author.text}`,
+    });
+    await writeArtifact(run, `${stage}/builder.md`, critique.text);
+    const revised = await this.laneWithRetry(run, {
+      role, lane: "architect", tools, stage: `${stage}-architect-revise`,
+      task: `${task}\n\nRevise the plan addressing each rebuttal explicitly. Keep what still holds.\n\nORIGINAL PLAN:\n${author.text}\n\nREBUTTALS:\n${critique.text}`,
+    });
+    await writeArtifact(run, `${stage}/architect-revised.md`, revised.text);
+    // Both lanes contribute: critique is the builder artifact; revised plan is the architect artifact for reduction.
+    return { architect: revised, builder: critique, partial: false };
+  }
+
+  async reducePair(
+    run: RunContext,
+    roleName: RoleName,
+    pair: PairResult,
+    stage: string = roleName,
+    instruction = "Fuse these independent results",
+    options: { pinNonAuthoring?: boolean; verdictBearing?: boolean } = {},
+  ): Promise<LaneResult> {
     const role = this.agent(run, roleName);
     emit(run, "reduce-start", { stage, role: roleName });
+    const agreement = agreementSignal(pair.architect.text, pair.builder.text);
+    await writeJson(run, `${stage}/agreement.json`, agreement);
+    let working = pair;
+    if (options.verdictBearing && !agreement.highAgreement) {
+      const tools = effectiveTools(role, "architect", false);
+      const [architectRebuttal, builderRebuttal] = await Promise.all([
+        this.laneWithRetry(run, {
+          role, lane: "architect", tools, stage: `${stage}-cross-exam-architect`,
+          task: `Cross-examination: file a brief rebuttal to the other lane's artifact. Drop claims you cannot defend.\n\nYOUR ARTIFACT:\n${pair.architect.text}\n\nOTHER ARTIFACT:\n${pair.builder.text}`,
+        }),
+        this.laneWithRetry(run, {
+          role, lane: "builder", tools, stage: `${stage}-cross-exam-builder`,
+          task: `Cross-examination: file a brief rebuttal to the other lane's artifact. Drop claims you cannot defend.\n\nYOUR ARTIFACT:\n${pair.builder.text}\n\nOTHER ARTIFACT:\n${pair.architect.text}`,
+        }),
+      ]);
+      working = {
+        architect: { ...pair.architect, text: `${pair.architect.text}\n\n## Rebuttal\n${architectRebuttal.text}` },
+        builder: { ...pair.builder, text: `${pair.builder.text}\n\n## Rebuttal\n${builderRebuttal.text}` },
+        partial: false,
+      };
+    }
+    const order = reducerOrder(run.id, stage);
+    const reducerLane = reducerLaneForStage(run.id, stage, Boolean(options.pinNonAuthoring));
+    const sourceA = order[0] === "a" ? working.architect : working.builder;
+    const sourceB = order[0] === "a" ? working.builder : working.architect;
+    const agreementHint = agreement.highAgreement
+      ? "Sources show high structural agreement. Confirm-and-merge; keep genuine residual divergence."
+      : "Sources show material divergence. Adjudicate carefully with evidence; never consensus-wash.";
+    const thinkingOverride = agreement.highAgreement
+      ? roleThinking(run, roleName, "reducer")
+      : callModel(run, reducerLane).thinking;
     const reducerRole: AgentConfig = { ...role, name: roleName, tools: [...READ_ONLY_TOOLS] };
-    const task = `${instruction}. Preserve source attribution. Resolve conflicts only using evidence. Include sections: Consensus, Divergence, Retained lane-only claims, Discarded claims with reasons, Final result.\n\n[ARCHITECT ${pair.architect.model}]\n${pair.architect.text}\n\n[BUILDER ${pair.builder.model}]\n${pair.builder.text}`;
+    const task = [
+      `${instruction}`,
+      agreementHint,
+      "Emit a strict JSON header FIRST (single object, no prose before it):",
+      '{"consensus":n,"conflicts":[{"topic","resolution","evidence"}],"aOnly":n,"bOnly":n,"discarded":[{"claim","reason"}]}',
+      "Then write the narrative. Refer to sources only as [SOURCE A] and [SOURCE B]. Never invent model or lane identities.",
+      "",
+      "[SOURCE A]",
+      sourceA.text,
+      "",
+      "[SOURCE B]",
+      sourceB.text,
+    ].join("\n");
     const fused = await this.runLane(run, {
-      role: reducerRole, lane: "architect", task, stage: `${stage}-reducer`, tools: [...READ_ONLY_TOOLS],
-      systemPrompt: `You are a fresh read-only fusion reducer. You did not participate in either worker transcript. Never consensus-wash disagreement. Attribute [ARCHITECT] and [BUILDER] claims.`,
+      role: reducerRole, lane: reducerLane, task, stage: `${stage}-reducer`, tools: [...READ_ONLY_TOOLS],
+      thinkingOverride, skipLaneBrief: true,
+      systemPrompt: `You are a fresh read-only fusion reducer. You did not participate in either worker transcript. Sources are anonymized. Never consensus-wash disagreement. Attribute only as [SOURCE A]/[SOURCE B].`,
     });
     if (!resultSucceeded(fused)) {
       emit(run, "reduce-done", { stage, callId: fused.callId, ok: false });
       emit(run, "stage-done", { stage, ok: false });
       throw new Error(`${stage} reducer failed: ${errorFor(fused)}`);
     }
-    emit(run, "reduce-done", { stage, callId: fused.callId, ok: true });
-    emit(run, "stage-done", { stage, ok: true });
+    let summary: FusionSummary;
+    try {
+      summary = parseFusionHeader(fused.text).summary;
+    } catch (error) {
+      emit(run, "reduce-done", { stage, callId: fused.callId, ok: false });
+      emit(run, "stage-done", { stage, ok: false });
+      throw error;
+    }
+    const receipt = formatFusionReceipt(stage, summary);
+    run.fusionReceipts.push({ stage, summary, order, reducerLane });
+    const routesPath = path.join(run.dir, "routes.json");
+    try {
+      const routes = JSON.parse(await fs.promises.readFile(routesPath, "utf8")) as Record<string, unknown>;
+      const reductions = (routes.reductions as Record<string, unknown> | undefined) ?? {};
+      reductions[stage] = {
+        order, reducerLane, reducerModel: fused.model,
+        mapping: order[0] === "a"
+          ? { A: { lane: "architect", model: working.architect.model }, B: { lane: "builder", model: working.builder.model } }
+          : { A: { lane: "builder", model: working.builder.model }, B: { lane: "architect", model: working.architect.model } },
+        agreement,
+      };
+      routes.reductions = reductions;
+      await writeJson(run, "routes.json", routes);
+    } catch { /* routes enrichment is best-effort */ }
+    const stageCost = run.calls.filter((call) => call.stage.startsWith(stage)).reduce((sum, call) => sum + call.usage.cost, 0);
+    emit(run, "reduce-done", { stage, callId: fused.callId, ok: true, fusion: summary, receipt });
+    emit(run, "stage-done", { stage, ok: true, durationMs: Date.now() - (run.stageStartedAt.get(stage) ?? Date.now()), cost: stageCost });
     return fused;
   }
 
@@ -518,14 +720,29 @@ export class FusionKernel {
     const pair = await this.runPair(run, roleName, task, stage);
     const fused = await this.reducePair(run, roleName, pair, stage);
     const fusedPath = await writeArtifact(run, `${stage}/fused.md`, fused.text);
+    const receipt = run.fusionReceipts.find((item) => item.stage === stage);
+    const mapping = receipt?.order[0] === "b"
+      ? { aLane: "builder" as const, bLane: "architect" as const }
+      : { aLane: "architect" as const, bLane: "builder" as const };
     const provenance = {
       role: roleName, profile: run.profile.name, freshReducer: true, partial: false, degraded: false,
+      anonymized: true,
+      sourceOrder: receipt?.order ?? ["a", "b"],
+      sourceMapping: {
+        A: { lane: mapping.aLane, model: mapping.aLane === "architect" ? pair.architect.model : pair.builder.model },
+        B: { lane: mapping.bLane, model: mapping.bLane === "architect" ? pair.architect.model : pair.builder.model },
+      },
+      fusion: receipt?.summary,
       workers: [
         { lane: "architect", model: pair.architect.model, callId: pair.architect.callId, artifact: `${stage}/architect.md`, hash: sha256(pair.architect.text) },
         { lane: "builder", model: pair.builder.model, callId: pair.builder.callId, artifact: `${stage}/builder.md`, hash: sha256(pair.builder.text) },
       ],
-      reducer: { lane: "architect", model: fused.model, callId: fused.callId, artifact: path.relative(run.dir, fusedPath), hash: sha256(fused.text) },
-      consensus: "preserved in fused artifact", architectOnly: "preserved in fused artifact", builderOnly: "preserved in fused artifact", conflicts: "resolved with attribution in fused artifact",
+      reducer: { lane: receipt?.reducerLane ?? "architect", model: fused.model, callId: fused.callId, artifact: path.relative(run.dir, fusedPath), hash: sha256(fused.text) },
+      consensus: receipt?.summary.consensus ?? 0,
+      architectOnly: receipt?.order[0] === "a" ? receipt.summary.aOnly : receipt?.summary.bOnly,
+      builderOnly: receipt?.order[0] === "a" ? receipt?.summary.bOnly : receipt?.summary.aOnly,
+      conflicts: receipt?.summary.conflicts ?? [],
+      discarded: receipt?.summary.discarded ?? [],
       retries: run.calls.filter((call) => call.stage.startsWith(stage) && call.retry).map((call) => call.id),
     };
     const provenancePath = await writeJson(run, `${stage}/provenance.json`, provenance);
@@ -552,19 +769,25 @@ export class FusionKernel {
     const envelope = buildReviewEnvelope(architectReview, builderReview);
     const severities = { blocker: 0, high: 0, medium: 0, low: 0 };
     for (const finding of envelope.findings) severities[finding.severity.toLowerCase() as keyof typeof severities] += 1;
-    emit(run, "envelope", { stage, verdict: envelope.verdict, ...severities, requiredFixes: envelope.requiredFixes.length });
+    const envelopeEvent = { stage, verdict: envelope.verdict, ...severities, requiredFixes: envelope.requiredFixes.length, laneVerdicts: envelope.laneVerdicts };
+    run.envelopes.push(envelopeEvent);
+    emit(run, "envelope", envelopeEvent);
     await Promise.all([
       writeJson(run, `${stage}/architect.json`, architectReview),
       writeJson(run, `${stage}/builder.json`, builderReview),
       writeJson(run, `${stage}/envelope.json`, envelope),
     ]);
-    const fused = await this.reducePair(run, roleName, pair, stage, `Explain and deduplicate the authoritative review envelope below without removing, dismissing, or downgrading any BLOCKER/HIGH finding or required fix. Envelope verdict remains ${envelope.verdict}.\n\n${JSON.stringify(envelope, null, 2)}`);
+    const fused = await this.reducePair(
+      run, roleName, pair, stage,
+      `Explain and deduplicate the authoritative review envelope below without removing, dismissing, or downgrading any BLOCKER/HIGH finding or required fix. Envelope verdict remains ${envelope.verdict}.\n\n${JSON.stringify(envelope, null, 2)}`,
+      { pinNonAuthoring: true, verdictBearing: true },
+    );
     await writeJson(run, `${stage}/fused.json`, { envelope, narrative: fused.text });
     const provenancePath = await writeJson(run, `${stage}/provenance.json`, {
       role: roleName, authoritativeEnvelope: true, laneVerdicts: envelope.laneVerdicts, envelopeVerdict: envelope.verdict,
       architect: { model: pair.architect.model, callId: pair.architect.callId, hash: sha256(pair.architect.text) },
       builder: { model: pair.builder.model, callId: pair.builder.callId, hash: sha256(pair.builder.text) },
-      reducer: { model: fused.model, callId: fused.callId, mayDowngrade: false }, partial: false, degraded: false,
+      reducer: { model: fused.model, callId: fused.callId, mayDowngrade: false, pinnedNonAuthoring: true }, partial: false, degraded: false,
     });
     return { ...pair, fused, provenancePath, envelope };
   }
@@ -617,25 +840,130 @@ export class FusionKernel {
     if (baseline.code === 0) throw new Error(`acceptance gate did not establish immutable RED baseline`);
 
     let corrections = 0;
-    let prompt = `Implement the request completely. You are the only writer. The immutable acceptance gate is external to the repository; do not search for or alter it. Run repository checks.\n\nREQUEST:\n${task}\n\nFUSED PLAN:\n${fusedPlan}`;
+    let learnings = "# Builder learnings\n\n";
+    await writeArtifact(run, "builder/learnings.md", learnings);
+    let prompt = `Implement the request completely. You are the only writer. The immutable acceptance gate is external to the repository; do not search for or alter it. Run repository checks. Emit numbered CLAIM: lines for each validation assertion.\n\nREQUEST:\n${task}\n\nFUSED PLAN:\n${fusedPlan}`;
     let writer: LaneResult | undefined;
     let final: ProcessResult = baseline;
     while (corrections <= correctionLimit) {
-      emit(run, "writer-round", { round: corrections + 1, corrections, stage: `builder-round-${corrections + 1}` });
-      writer = await this.runLane(run, { role: builder, lane: "builder", stage: `builder-round-${corrections + 1}`, task: prompt, allowWrite: true });
+      const round = corrections + 1;
+      emit(run, "writer-round", { round, corrections, stage: `builder-round-${round}` });
+      writer = await this.runLane(run, {
+        role: builder, lane: "builder", stage: `builder-round-${round}`, task: prompt, allowWrite: true,
+        persistWriterSession: true,
+      });
       if (!resultSucceeded(writer)) throw new Error(`builder writer failed: ${errorFor(writer)}`);
-      await writeArtifact(run, `builder/round-${corrections + 1}.md`, writer.text);
+      await writeArtifact(run, `builder/round-${round}.md`, writer.text);
       final = await runUvGate(gatePath, run.cwd, run.signal, digest);
-      await writeArtifact(run, `builder/gate-round-${corrections + 1}.txt`, formatProcess(final));
-      emit(run, "gate-run", { round: corrections + 1, phase: "final", color: final.code === 0 ? "GREEN" : "RED", exitCode: final.code, digest });
+      await writeArtifact(run, `builder/gate-round-${round}.txt`, formatProcess(final));
+      emit(run, "gate-run", { round, phase: "final", color: final.code === 0 ? "GREEN" : "RED", exitCode: final.code, digest });
       const failure = gateHarnessError(final); if (failure) throw new Error(failure);
       if (final.code === 0) break;
       if (corrections >= correctionLimit) throw new Error(`correction cap exhausted while immutable gate remains red`);
+      const status = await runProcess("git", ["status", "--short"], { cwd: run.cwd, timeoutMs: 30_000, signal: run.signal });
+      learnings = appendLearningBullet(learnings, `Round ${round}: gate exit ${final.code}; files touched: ${status.stdout.trim() || "(none reported)"}; avoid repeating the same failed approach.`);
+      await writeArtifact(run, "builder/learnings.md", learnings);
       corrections += 1;
-      prompt = `Correct the implementation using this exact immutable gate failure. Preserve valid work.\n\n${formatProcess(final)}`;
+      prompt = buildCorrectionPrompt({
+        request: task, fusedPlan, learnings, gateFailure: formatProcess(final), round: corrections + 1,
+      });
     }
+    run.gateMeta = { digest, baseline: "RED", final: final.code === 0 ? "GREEN" : "RED", corrections };
     emit(run, "stage-done", { stage: "gate", ok: final.code === 0 });
     return { ok: final.code === 0, path: gatePath, digest, baseline, final, writer: writer as LaneResult, corrections };
+  }
+
+  async collectChangeSet(run: RunContext): Promise<ChangeSet> {
+    const status = await runProcess("git", ["status", "--short"], { cwd: run.cwd, timeoutMs: 30_000, signal: run.signal });
+    if (status.code !== 0 && /not a git repository/i.test(`${status.stderr}${status.stdout}`)) {
+      const listing = await runProcess("ls", ["-la"], { cwd: run.cwd, timeoutMs: 15_000, signal: run.signal });
+      const changeset: ChangeSet = { status: listing.stdout, stat: "(non-git workspace; file listing)", diff: "", warning: "non-git workspace; reviewers receive mtime listing" };
+      await writeArtifact(run, "builder/changeset-stat.txt", `${changeset.warning}\n${changeset.stat}\n`);
+      run.changesetStat = changeset.stat;
+      return changeset;
+    }
+    const stat = await runProcess("git", ["diff", "--stat", "HEAD"], { cwd: run.cwd, timeoutMs: 30_000, signal: run.signal });
+    const diffRaw = await runProcess("git", ["diff", "HEAD"], { cwd: run.cwd, timeoutMs: 60_000, signal: run.signal });
+    const truncated = truncateWithNote(diffRaw.stdout, DIFF_TRUNCATION_CHARS, "changeset.diff");
+    const changeset: ChangeSet = { status: status.stdout, stat: stat.stdout, diff: truncated.text, warning: truncated.truncated ? "diff truncated" : undefined };
+    await writeArtifact(run, "builder/changeset-stat.txt", changeset.stat || "(no diffstat)");
+    await writeArtifact(run, "builder/changeset.diff", changeset.diff || "(empty diff)");
+    run.changesetStat = changeset.stat;
+    return changeset;
+  }
+
+  async verifyClaims(run: RunContext, writerResult: LaneResult): Promise<ClaimVerificationResult> {
+    run.stageStartedAt.set("verify-claims", Date.now());
+    emit(run, "stage-start", { stage: "verify-claims", role: "builder", topology: "gated-write" });
+    const claims = extractClaims(writerResult.text);
+    await writeJson(run, "builder/claims.json", claims);
+    if (!claims.length) {
+      const empty: ClaimVerificationResult = { claims: [], refuted: [], path: await writeJson(run, "builder/claim-verdicts.json", []) };
+      emit(run, "stage-done", { stage: "verify-claims", ok: true, durationMs: 0, cost: 0 });
+      return empty;
+    }
+    const builder = this.agent(run, "builder");
+    const verifierRole: AgentConfig = { ...builder, tools: [...READ_ONLY_TOOLS, "bash"], briefs: builder.briefs };
+    const task = [
+      "You are an ARCHITECT-family claim verifier, independent of the writer.",
+      "For each claim, spot-check with read-only tools and at most one whitelisted verification script/command named in the claim.",
+      "Return ONLY JSON array: [{\"claim\":\"...\",\"verdict\":\"CONFIRMED|REFUTED|UNVERIFIABLE\",\"evidence\":\"...\"}]",
+      "UNVERIFIABLE is allowed when evidence cannot be obtained; only REFUTED forces correction.",
+      "",
+      "CLAIMS:",
+      JSON.stringify(claims, null, 2),
+      "",
+      "WRITER REPORT:",
+      writerResult.text,
+    ].join("\n");
+    const result = await this.runLane(run, {
+      role: verifierRole, lane: "architect", stage: "verify-claims", tools: [...READ_ONLY_TOOLS, "bash"],
+      thinkingOverride: roleThinking(run, "builder", "verifier"), skipLaneBrief: true,
+      systemPrompt: "You are a cross-family claim verifier. Never mutate files. Be strict about REFUTED vs UNVERIFIABLE.",
+      task,
+    });
+    if (!resultSucceeded(result)) throw new Error(`claim verifier failed: ${errorFor(result)}`);
+    const verdicts = parseClaimVerdicts(result.text);
+    if (!verdicts.length) throw new Error("claim verifier returned no verdicts");
+    const refuted = verdicts.filter((item) => item.verdict === "REFUTED");
+    const pathName = await writeJson(run, "builder/claim-verdicts.json", verdicts);
+    emit(run, "stage-done", {
+      stage: "verify-claims", ok: refuted.length === 0,
+      durationMs: Date.now() - (run.stageStartedAt.get("verify-claims") ?? Date.now()),
+      cost: result.usage.cost,
+    });
+    return { claims: verdicts, refuted, path: pathName };
+  }
+
+  buildReviewCorrectionPrompt(input: {
+    request: string;
+    fusedPlan: string;
+    learnings: string;
+    correctness: ReviewEnvelope;
+    security: ReviewEnvelope;
+    changesetStat?: string;
+  }): string {
+    return [
+      "Correct every authoritative finding. Do not edit the sealed gate.",
+      "",
+      "ORIGINAL REQUEST:",
+      input.request,
+      "",
+      "FUSED PLAN:",
+      input.fusedPlan,
+      "",
+      "LEARNINGS:",
+      input.learnings.trim() || "- (none yet)",
+      "",
+      "CHANGESET STAT:",
+      input.changesetStat?.trim() || "(unavailable)",
+      "",
+      "CORRECTNESS ENVELOPE:",
+      JSON.stringify(input.correctness, null, 2),
+      "",
+      "SECURITY ENVELOPE:",
+      JSON.stringify(input.security, null, 2),
+    ].join("\n");
   }
 
   async runFusedDocumentation(run: RunContext, task: string, verifiedState: string, gate?: { path: string; digest: string }): Promise<FusedResult & { writer: LaneResult }> {
@@ -658,9 +986,23 @@ export class FusionKernel {
       input: sum.input + call.usage.input, output: sum.output + call.usage.output, cacheRead: sum.cacheRead + call.usage.cacheRead,
       cacheWrite: sum.cacheWrite + call.usage.cacheWrite, cost: sum.cost + call.usage.cost, turns: sum.turns + call.usage.turns,
     }), { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, turns: 0 });
+    const finishedAt = new Date().toISOString();
+    const artifactNames = await listArtifactNames(run.dir).catch(() => [] as string[]);
+    const report = buildMissionReport({
+      workflow: run.workflow, profile: run.profile.name, ok, startedAt: run.startedAt, finishedAt,
+      calls: run.calls.map((call) => ({
+        id: call.id, role: call.role, lane: call.lane, stage: call.stage, model: call.model,
+        durationMs: call.durationMs, usage: call.usage, exitCode: call.exitCode,
+      })),
+      fusionReceipts: run.fusionReceipts.map((item) => ({ stage: item.stage, summary: item.summary })),
+      gate: run.gateMeta, envelopes: run.envelopes, changesetStat: run.changesetStat,
+      artifactNames, fusedMarkdown: typeof details.fusedMarkdown === "string" ? details.fusedMarkdown : undefined,
+    });
+    await writeArtifact(run, "report.md", report);
     const summary = {
-      ok, workflow: run.workflow, profile: run.profile.name, startedAt: run.startedAt, finishedAt: new Date().toISOString(),
-      calls: run.calls.length, usage, partial: !ok, failures: run.calls.filter((call) => call.exitCode !== 0).map((call) => call.id), ...details,
+      ok, workflow: run.workflow, profile: run.profile.name, startedAt: run.startedAt, finishedAt,
+      calls: run.calls.length, usage, partial: !ok, failures: run.calls.filter((call) => call.exitCode !== 0).map((call) => call.id),
+      fusionReceipts: run.fusionReceipts.length, ...details,
     };
     await writeJson(run, "summary.json", summary);
     if (run.signal?.aborted) emit(run, "run-cancelled", { reason: "AbortSignal", artifactsDir: run.dir });
@@ -675,6 +1017,27 @@ export function parseJsonObject(text: string): Record<string, unknown> {
   const candidates = [trimmed, fenced, trimmed.slice(trimmed.indexOf("{"), trimmed.lastIndexOf("}") + 1)].filter(Boolean) as string[];
   for (const candidate of candidates) { try { const value = JSON.parse(candidate); if (value && typeof value === "object" && !Array.isArray(value)) return value; } catch { /* next */ } }
   throw new Error(`model output is not a JSON object`);
+}
+export function parseClaimVerdicts(text: string): ClaimVerdict[] {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*\n([\s\S]*?)```/i)?.[1];
+  const arraySlice = trimmed.slice(trimmed.indexOf("["), trimmed.lastIndexOf("]") + 1);
+  const candidates = [trimmed, fenced, arraySlice].filter(Boolean) as string[];
+  for (const candidate of candidates) {
+    try {
+      const value = JSON.parse(candidate) as unknown;
+      const items = Array.isArray(value) ? value : (value && typeof value === "object" && Array.isArray((value as { verdicts?: unknown }).verdicts) ? (value as { verdicts: unknown[] }).verdicts : null);
+      if (!items) continue;
+      return items.map((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("invalid claim verdict");
+        const row = item as Record<string, unknown>;
+        const verdict = String(row.verdict ?? "").toUpperCase();
+        if (verdict !== "CONFIRMED" && verdict !== "REFUTED" && verdict !== "UNVERIFIABLE") throw new Error("invalid claim verdict value");
+        return { claim: String(row.claim ?? "").trim(), verdict: verdict as ClaimVerdict["verdict"], evidence: String(row.evidence ?? "").trim() };
+      });
+    } catch { /* next */ }
+  }
+  throw new Error("claim verifier output is not a JSON array");
 }
 export function normalizeVerdict(value: unknown): ReviewVerdict {
   const verdict = String(value ?? "").trim().toUpperCase().replace(/[_-]/g, " ");

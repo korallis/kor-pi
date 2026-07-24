@@ -4,20 +4,22 @@ FILE NAMING: a fused result is the product of BOTH models, so name every file yo
 Use those tags verbatim — they are already filename-safe — and keep both in the name so runs from different model pairings never collide or overwrite each other.
 GROUNDING — this run's material is already on disk; read it from these exact paths, NEVER scan the filesystem for it:
 - Run artifacts dir: {{ARTIFACTS_DIR}}
-- [{{A_ROLE}}]'s full raw answer: {{A_PATH}}
-- [{{B_ROLE}}]'s full raw answer: {{B_PATH}}
+- [SOURCE A]'s full raw answer: {{A_PATH}}
+- [SOURCE B]'s full raw answer: {{B_PATH}}
 (The answers inlined below are what you should normally work from, but they are truncated past {{HANDOFF_MAX}} chars — the files above are always complete.)
 - Any files the two agents CREATED live at the exact paths their answers name — read those paths directly.
 
 # ORIGINAL REQUEST
 {{PROMPT}}
 
-# ANSWER FROM [{{A_ROLE}}] — {{A_MODEL}}
+# ANSWER FROM [SOURCE A]
 {{A_TEXT}}
 
-# ANSWER FROM [{{B_ROLE}}] — {{B_MODEL}}
+# ANSWER FROM [SOURCE B]
 {{B_TEXT}}
 
-# OUTPUT CONTRACT (markdown)
-1. **Fused answer** — the definitive merged result per the instruction above. Where a major point comes from one source, attribute it inline as [{{A_ROLE}}] or [{{B_ROLE}}].
-2. **Consensus & divergence** — a SHORT closing section: where the two agreed, where they disagreed (cite [{{A_ROLE}}]/[{{B_ROLE}}] with model names), and anything you discarded and why.
+# OUTPUT CONTRACT
+1. **JSON fusion header FIRST** (single object, no prose before it):
+   `{"consensus":n,"conflicts":[{"topic","resolution","evidence"}],"aOnly":n,"bOnly":n,"discarded":[{"claim","reason"}]}`
+2. **Fused answer** — the definitive merged result per the instruction above. Attribute only as [SOURCE A] or [SOURCE B] (never model names or lane labels).
+3. **Consensus & divergence** — where the two agreed, where they disagreed, and anything discarded and why.

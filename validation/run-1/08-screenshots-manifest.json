@@ -1,0 +1,44 @@
+[
+  {
+    "slug": "08-mission-deck-lane-activity",
+    "title": "Mission Deck — lane activity cards",
+    "png": "08-mission-deck-lane-activity.png",
+    "txt": "08-mission-deck-lane-activity.txt"
+  },
+  {
+    "slug": "08-mission-deck-fusion-receipt",
+    "title": "Mission Deck — fusion receipt",
+    "png": "08-mission-deck-fusion-receipt.png",
+    "txt": "08-mission-deck-fusion-receipt.txt"
+  },
+  {
+    "slug": "08-mission-deck-timeline-gate",
+    "title": "Mission Deck — stage timeline + gate",
+    "png": "08-mission-deck-timeline-gate.png",
+    "txt": "08-mission-deck-timeline-gate.txt"
+  },
+  {
+    "slug": "08-mission-deck-overlay",
+    "title": "Mission Deck — focus overlay (Ctrl+K)",
+    "png": "08-mission-deck-overlay.png",
+    "txt": "08-mission-deck-overlay.txt"
+  },
+  {
+    "slug": "08-mission-deck-compact",
+    "title": "Mission Deck — compact mode",
+    "png": "08-mission-deck-compact.png",
+    "txt": "08-mission-deck-compact.txt"
+  },
+  {
+    "slug": "08-mission-deck-footer",
+    "title": "Mission Deck — per-family footer",
+    "png": "08-mission-deck-footer.png",
+    "txt": "08-mission-deck-footer.txt"
+  },
+  {
+    "slug": "08-mission-report",
+    "title": "Mission report — end-of-run",
+    "png": "08-mission-report.png",
+    "txt": "08-mission-report.txt"
+  }
+]

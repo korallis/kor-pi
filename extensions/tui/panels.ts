@@ -6,7 +6,7 @@ import { STATUS_GLYPHS } from "./layout.ts";
 export interface KorPanelDetails {
   ok?: boolean;
   partial?: boolean;
-  workflow?: "opinion" | "fusion" | "parallel" | "debate" | "coordinate" | "auto-validate" | string;
+  workflow?: "opinion" | "fusion" | "parallel" | "debate" | "coordinate" | "auto-validate" | "kor-replay" | string;
   runId?: string;
   artifactsDir?: string;
   profile?: string;
@@ -19,11 +19,20 @@ export interface KorPanelDetails {
   medium?: number;
   low?: number;
   stopped?: boolean;
+  replay?: boolean;
+  reportPath?: string;
 }
 
 function messageText(content: unknown): string {
   if (typeof content === "string") return content;
-  if (Array.isArray(content)) return content.map((part: any) => part?.type === "text" ? part.text : "").join("");
+  if (Array.isArray(content)) {
+    return content.map((part) => {
+      if (part && typeof part === "object" && "type" in part && (part as { type?: string }).type === "text" && "text" in part) {
+        return String((part as { text?: string }).text ?? "");
+      }
+      return "";
+    }).join("");
+  }
   return "";
 }
 
@@ -39,7 +48,7 @@ export function registerMissionPanels(pi: ExtensionAPI): void {
     const details = (message.details ?? {}) as KorPanelDetails;
     const workflow = details.workflow ?? "fusion";
     // Families deliberately enumerated for static and visual contract coverage:
-    const family = ["opinion", "fusion", "parallel", "debate", "coordinate"].includes(workflow) ? workflow : "focused";
+    const family = ["opinion", "fusion", "parallel", "debate", "coordinate", "kor-replay"].includes(workflow) ? workflow : "focused";
     const box = new Container();
     const band = panelBand(details);
     const bandColor = details.ok && !details.partial ? "success" : details.partial ? "warning" : "error";
@@ -64,6 +73,9 @@ export function registerMissionPanels(pi: ExtensionAPI): void {
         theme.fg((details.blocker ?? 0) || (details.high ?? 0) ? "error" : "success", `BLOCKER ${details.blocker ?? 0} · HIGH ${details.high ?? 0} · MEDIUM ${details.medium ?? 0} · LOW ${details.low ?? 0}`),
         1, 0,
       ));
+    }
+    if (details.replay) {
+      box.addChild(new Text(theme.fg("muted", "Replay from durable artifacts (no live run)"), 1, 0));
     }
     box.addChild(new Spacer(1));
     box.addChild(new Markdown(messageText(message.content), 1, 0, getMarkdownTheme()));

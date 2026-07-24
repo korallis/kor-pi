@@ -68,15 +68,18 @@ Harness compatibility and deterministic workflows:
 
 ```text
 /opinion <task>                       # two independent workers, no reducer
-/fusion <task>                        # two workers + fresh reducer
-/auto-validate <task>                 # fused plan + immutable gated writer
+/fusion <task>                        # neutral worker briefs + anonymized reducer
+/auto-validate <task>                 # fused plan + gated writer + claim verify
 /parallel --agents scout,planner <task>
 /debate --agents planner,security-reviewer --rounds 2 <topic>
 /coordinate <implementation request>
+/coordinate --plan-only <request>     # human plan checkpoint → .kor/plan-*.md
+/coordinate --from-plan <file> <task> # resume from an approved plan
+/kor-replay <run-dir>                 # re-render mission report from artifacts
 /team
 ```
 
-`/coordinate` is kernel-composed: fused scout → fused planner → immutable RED gate → one writer → unchanged gate → correctness/security dual reviews → bounded corrections → fused documentation assessment → one documentation writer → final unchanged gate. Success requires gate exit 0, both authoritative envelopes `PASS` or `PASS WITH NOTES` with non-empty evidence and residual-risk assessment, no unresolved fix, and successful documentation.
+`/coordinate` is kernel-composed: complementary scout → generator-critic planner → workspace plan checkpoint → immutable RED gate → one writer (seeded corrections + learnings) → claim verification → code-computed changeset reviews → bounded corrections → fused documentation → final unchanged gate → durable `report.md`. Success requires gate exit 0, both authoritative envelopes `PASS` or `PASS WITH NOTES` with non-empty evidence and residual-risk assessment, no unresolved fix, and successful documentation.
 
 The typed `subagent` tool returns fused logical roles in single, parallel, and chain modes. It exposes no lane/model/topology bypass.
 

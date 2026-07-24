@@ -1,0 +1,16 @@
+Mission Deck — focus overlay (Ctrl+K)
+Lane inspect overlay with activity trail and recent preview
+
+KOR MISSION DECK · /coordinate · sota · build · 2s · $0.0000
+●  scout        · ⛨#a1b2c3d4 RED/ · calls 6/64
+✔  plan        
+●  build       
+⚗ scout fused: 9 consensus · 2 conflicts resolved · A-only 3 · B-only 1 · 0 discarded
+Lane inspect · fable 5 (architect)
+scout · scout · thinking · attempt 1
+usage 0t · 0 tok · $0.0000
+Activity trail
+read extensions/kernel/index.ts, extensions/commands.ts · grep runPair, reducePair
+Recent preview
+breadth map of fusion topologies
+⇥ focus · ^K close inspect · esc cancel

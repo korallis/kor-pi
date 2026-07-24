@@ -231,7 +231,8 @@ The package exposes one bootstrap extension (e.g. `extensions/kor-pi.ts`) regist
 | `createRun` | Create private artifacts, manifest, route snapshot, usage ledger, cancellation tree, physical-call budget |
 | `runLane` | Execute one role contract on one lane with clean-room flags, provider restoration, enforced tools, timeout, cancellation, session policy, complete artifact output |
 | `runPair` | Run independent ARCHITECT and BUILDER workers concurrently, preserving both complete outputs |
-| `reducePair` | Run a fresh read-only ARCHITECT-model reducer over both artifacts with strict attribution |
+| `reducePair` | Run a fresh read-only reducer with anonymized, order-randomized inputs; reducer family alternates per run (pinned to the non-authoring family for review narratives); structured fusion header required |
+| `verifyClaims` | Extract writer CLAIM lines in parent code; ARCHITECT-family read-only verifier returns CONFIRMED/REFUTED/UNVERIFIABLE; REFUTED forces correction |
 | `fusePair` | Compose `runPair` + `reducePair`; no worker or reducer failure can produce success |
 | `runReviewPair` | Parse two independent review contracts, build an authoritative non-downgrading envelope, then produce an attributed fused report |
 | `runGatedWrite` | Design and seal a RED gate before mutation, allow one BUILDER writer, rerun the same gate, triage/correct within one bounded budget |
@@ -252,20 +253,21 @@ No production module outside the kernel may import `spawn`, invoke `pi`, restore
 
 ### 9.1 Scout — `fused-read`
 
-1. Both lanes receive the same request and SCOUT contract with `read`, `grep`, `find`, `ls` only.
+1. Both lanes receive the SCOUT contract with `read`, `grep`, `find`, `ls` only, plus complementary per-lane briefs (ARCHITECT = breadth map; BUILDER = depth trace).
 2. They inspect independently.
-3. A fresh reducer unions paths, facts, conflicts, unknowns, and evidence.
+3. A fresh anonymized reducer unions paths, facts, conflicts, unknowns, and evidence and emits a structured fusion header.
 4. Absence claims are retained only when their search scope is recorded.
 
 Success requires two worker artifacts, one reducer artifact, and provenance.
 
 ### 9.2 Planner — `fused-read`
 
-1. Both lanes independently plan from the request and fused scout evidence.
-2. A fresh reducer resolves conflicts against repository evidence.
-3. Output includes selected design, alternatives rejected, exact file-level steps, risks, and executable acceptance criteria.
+1. ARCHITECT authors the plan from the request and fused scout evidence.
+2. BUILDER red-teams that plan (missing behavior, wrong assumptions, format/API errors, cheaper alternatives).
+3. ARCHITECT revises addressing each rebuttal explicitly.
+4. A fresh anonymized reducer produces the fused plan used downstream.
 
-Only this fused planner result may feed `/coordinate`.
+Only this fused planner result may feed `/coordinate` (unless `--from-plan` supplies an approved plan file).
 
 ### 9.3 Builder — `gated-write`
 
@@ -273,9 +275,9 @@ Only this fused planner result may feed `/coordinate`.
 2. Parent code writes/seals/hashes the gate and proves baseline RED.
 3. BUILDER is the only write-capable model child and implements against the shared tree.
 4. Parent verifies the digest and reruns the unchanged gate.
-5. Gate failures go verbatim to the same run-scoped BUILDER writer session.
-6. ARCHITECT triage may classify failures at the configured escalation point but cannot mutate.
-7. One correction budget covers gate and later review corrections.
+5. Gate failures re-enter the same run-scoped BUILDER writer session with a seeded correction prompt: original request, fused plan, parent-maintained `builder/learnings.md`, and the gate failure. Session resume is best-effort; the seeded prompt is the contract.
+6. After a green gate, `verifyClaims` extracts writer CLAIM lines and an ARCHITECT-family verifier confirms or refutes them; REFUTED claims force correction within the shared budget. UNVERIFIABLE does not fail the stage.
+7. One correction budget covers gate, claim, and later review corrections.
 
 Builder is fusion-backed but not dual-writer: two models editing one tree is a write conflict, not fusion. The fused plan plus independent gate governance combines both models safely.
 
@@ -329,25 +331,28 @@ A named kor role means a logical topology, not one model: single mode returns on
 
 ### 10.5 `/debate`
 
-For every participant and round: both lanes independently create the role lens's position; a fresh reducer creates the attributed participant position; later rounds receive all complete prior-round worker and fused artifacts; the final judge is another fresh pair plus a fresh reducer preserving steel-manned dissent and uncertainty. Any participant worker, participant reducer, judge worker, or judge reducer failure fails the debate. This prevents "planner equals Claude" and "security equals OpenAI" — both models contribute to every position.
+For every participant and round: both lanes independently create the role lens's position; a fresh reducer creates the attributed participant position; later rounds receive each participant's latest fused position plus a code-truncated running summary (not the full quadratic transcript history); the final judge is another fresh pair plus a fresh reducer preserving steel-manned dissent and uncertainty. Any participant worker, participant reducer, judge worker, or judge reducer failure fails the debate. This prevents "planner equals Claude" and "security equals OpenAI" — both models contribute to every position.
 
 ### 10.6 `/coordinate`
 
 Kernel composition, in order:
 
-1. fused scout
-2. fused planner
-3. ARCHITECT-designed immutable RED gate
-4. single BUILDER writer implementation
-5. unchanged gate execution
-6. fused correctness review and fused security review, concurrently within the physical bound
-7. deterministic union of required fixes from either review
-8. same BUILDER writer session correction and unchanged gate rerun
-9. repeat both reviews after every correction
-10. stop at the shared correction cap
-11. fused documentation assessment and one documenter writer only after gate and both reviews pass
-12. final unchanged gate and repository validation
-13. structured summary
+1. fused scout (skipped when `--from-plan` supplies an approved plan)
+2. fused planner (or load `--from-plan`); write workspace plan to `.kor/plan-<runid>.md` (configurable via `planOutputDir`)
+3. optional stop after plan when `--plan-only`
+4. ARCHITECT-designed immutable RED gate
+5. single BUILDER writer implementation with persistent writer session within the run
+6. unchanged gate execution; seeded corrections with learnings on failure
+7. cross-family `verifyClaims` between gate-green and reviews; REFUTED joins the correction loop
+8. parent-computed changeset (`git status`/`diff`) handed to reviewers with plan acceptance criteria and gate summary
+9. fused correctness review and fused security review, concurrently within the physical bound (complementary adversarial vs fidelity briefs)
+10. deterministic union of required fixes from either review
+11. same BUILDER writer session correction (seeded) and unchanged gate rerun
+12. repeat both reviews after every correction
+13. stop at the shared correction cap
+14. fused documentation assessment and one documenter writer only after gate and both reviews pass
+15. final unchanged gate and repository validation
+16. structured summary + durable `report.md`
 
 Success requires: final gate exit 0; correctness and security envelopes each PASS/PASS WITH NOTES with non-empty evidence and non-empty residual-risk assessment; no unresolved required fix; documentation success when in scope; final repository validation success. `coordinateCompletionSatisfied` fails closed if either review lacks evidence-bearing pass criteria.
 
@@ -365,9 +370,12 @@ config.json
 routes.json
 manifest.json
 calls.jsonl
-scout/        architect.md builder.md fused.md provenance.json
+events.jsonl
+report.md
+scout/        architect.md builder.md fused.md provenance.json agreement.json
 planner/      architect.md builder.md fused.md provenance.json
-builder/      validator.md gate.py gate-baseline.txt round-1.md gate-round-1.txt
+builder/      validator.md gate.py gate-baseline.txt learnings.md claims.json claim-verdicts.json
+              changeset.diff changeset-stat.txt round-1.md gate-round-1.txt
 reviewer/     architect.json builder.json envelope.json fused.json provenance.json
 security-reviewer/  architect.json builder.json envelope.json fused.json provenance.json
 documenter/   architect.md builder.md fused-plan.md writer.md provenance.json
@@ -376,9 +384,11 @@ repository-validation.txt
 summary.json
 ```
 
-`routes.json` records: selected profile (`sota` or `workhorse`) and its selection source; both complete model identities and provider families; lane and reducer thinking with source; role topologies and effective tool reductions; provider extension paths/identities without secrets; project/global trust sources; immutable run-start timestamp and config digest. It must not present roles as six independent model selections.
+Workspace plan checkpoints (outside the private run dir) land at `.kor/plan-<runid>.md` by default (`planOutputDir`).
 
-Each `provenance.json` records: worker/reducer artifact paths and hashes; complete model identities; fresh-session markers; consensus claims; ARCHITECT-only and BUILDER-only claims retained/discarded; conflicts and evidence-based resolution; retry occurrences; degraded/partial status, which must be false for success.
+`routes.json` records: selected profile (`sota` or `workhorse`) and its selection source; both complete model identities and provider families; lane and reducer thinking with source; role topologies and effective tool reductions; provider extension paths/identities without secrets; project/global trust sources; immutable run-start timestamp and config digest; per-stage reducer order/family mapping for anonymized adjudication. It must not present roles as six independent model selections.
+
+Each `provenance.json` records: worker/reducer artifact paths and hashes; complete model identities; fresh-session markers; structured fusion summary (consensus/conflicts/aOnly/bOnly/discarded) with source re-attribution after anonymized reduction; retry occurrences; degraded/partial status, which must be false for success.
 
 `summary.json` aggregates latency, tokens, cache usage, cost, calls, and failures by profile, model, lane, role, stage, and total; totals must equal the child ledger in `calls.jsonl`. Directories are mode 0700, normal files 0600, sealed gates 0400. UI truncation never truncates the stored source artifact.
 

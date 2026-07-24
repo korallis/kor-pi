@@ -1,0 +1,10 @@
+PASS F1/F9 complementary briefs present
+PASS F2 anonymized order + fusion header
+PASS F4/D5 seeded correction prompt
+PASS F6 agreement dial
+PASS F7 claim extract
+PASS F8 worker brief neutral
+PASS T1/T6 activity collapse
+PASS D13 mission report
+PASS Mission Deck model-first render
+OVERALL PASS

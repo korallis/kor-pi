@@ -11,6 +11,16 @@ test("coordinate uses one shared correction cap for gate and review failures", (
   assert.match(source, /gate-review-correction/);
 });
 
+test("coordinate review corrections are seeded with request, plan, and learnings", async () => {
+  assert.match(source, /buildReviewCorrectionPrompt/);
+  assert.match(source, /persistWriterSession: true/);
+  const kernel = await readFile(new URL("../extensions/kernel/index.ts", import.meta.url), "utf8");
+  assert.match(kernel, /buildCorrectionPrompt/);
+  assert.match(kernel, /ORIGINAL REQUEST/);
+  assert.match(kernel, /LEARNINGS FROM PRIOR ROUNDS|LEARNINGS:/);
+  assert.match(kernel, /builder\/learnings\.md/);
+});
+
 test("coordinate completion executes a fail-closed gate, review, evidence, and documentation matrix", () => {
   const envelope = (overrides = {}) => ({
     verdict: "PASS WITH NOTES", findings: [], evidence: ["bun run test passed"], requiredFixes: [], residualRisk: "low", laneVerdicts: { architect: "PASS", builder: "PASS WITH NOTES" }, authoritative: true, ...overrides,

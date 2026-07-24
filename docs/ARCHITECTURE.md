@@ -12,7 +12,7 @@ Only `extensions/kernel/index.ts` imports process-child APIs. It owns clean-room
 - **Lane:** ARCHITECT or BUILDER from the frozen profile.
 - **Topology:** trusted package control flow: `fused-read`, `gated-write`, `fused-review`, or `fused-documentation`.
 
-Judgment uses AND semantics: both independent workers must complete, then a fresh read-only ARCHITECT-model reducer receives complete artifacts. Worker transcripts are not shared before reduction. A failed worker is retried exactly once; verdict-bearing stages then fail closed.
+Judgment uses AND semantics: both independent workers must complete (with complementary per-lane briefs), then a fresh read-only reducer receives anonymized, order-randomized artifacts and must emit a structured fusion header. Worker transcripts are not shared before reduction. Reducer family alternates per run and is pinned to the non-authoring family for review narratives. A failed worker is retried exactly once; verdict-bearing stages then fail closed. After a green gate, cross-family claim verification can force additional corrections before reviews.
 
 ## Kernel primitives
 

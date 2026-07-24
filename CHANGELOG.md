@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Fusion intelligence + Mission Deck 2.0
+
+- Replaced identical dual prompts with complementary lane briefs; planner is author → red-team → revise; scout is breadth vs depth.
+- Anonymized, order-randomized reduction with structured fusion headers, disagreement-aware thinking, and non-authoring reducer pin for review narratives.
+- Seeded writer corrections with `builder/learnings.md`, best-effort writer session persistence, cross-family `verifyClaims`, and code-computed changeset-scoped reviews.
+- Added plan-file checkpoints (`/coordinate --plan-only` / `--from-plan`), neutral `/fusion` worker brief, durable `events.jsonl` + `report.md`, and `/kor-replay`.
+- Mission Deck 2.0: model-first lane cards, semantic activity trails, fusion receipts, stage timeline with duration/cost, focus overlay (`Ctrl+K`), per-family footer costs, and both-lane envelope verdicts.
+
 ## Unreleased — Mission Deck
 
 - Added the default-on KOR Mission Deck with a profile-forward footer, responsive pipeline rail/live cells, durable command-family panels, full/compact/off modes, tab focus, and headless line-log degradation.

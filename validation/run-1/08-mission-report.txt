@@ -1,0 +1,52 @@
+Mission report — end-of-run
+Structured mission report with stage table, fusion receipts, gate, envelopes
+
+# Mission report — /coordinate
+
+- Profile: sota
+- Result: PASS
+- Started: 2026-07-24T09:00:00.000Z
+- Finished: 2026-07-24T09:08:12.000Z
+
+## Stage table
+
+| Stage | Duration | Cost | Outcome |
+|---|---:|---:|---|
+| scout | 17.5s | $0.1397 | ok |
+| plan | 12.0s | $0.1100 | ok |
+| build | 45.0s | $0.4200 | ok |
+
+## Per-model usage
+
+- claude-agent-sdk/claude-fable-5: $0.1712 · 26% · 48500 tok
+- openai-codex/gpt-5.6-sol: $0.4985 · 74% · 86100 tok
+
+## Fusion receipts
+
+- ⚗ scout fused: 9 consensus · 2 conflicts resolved · A-only 3 · B-only 1 · 0 discarded
+
+## Gate lifecycle
+
+- digest #a1b2c3d4e5f6 · baseline RED · final GREEN · corrections 0
+
+## Envelopes
+
+- review: PASS WITH NOTES · ARCHITECT: PASS WITH NOTES / BUILDER: PASS · BLOCKER 0 · HIGH 0 · fixes 0
+
+## Diffstat
+
+```
+12 files changed, 420 insertions(+), 88 deletions(-)
+```
+
+## Artifact tree
+
+- summary.json
+- mission-report.md
+- provenance.json
+- gate.sh
+
+## Fused markdown
+
+Coordinate run completed with complementary scout briefs and anonymized reduction.
+

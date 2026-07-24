@@ -19,8 +19,18 @@ Rules:
 Return:
 1. Summary of behavior delivered
 2. Files changed and why
-3. Validation commands with pass/fail results
+3. Validation commands with pass/fail results — each as a numbered `CLAIM:` line naming the exact command and expected observation
 4. Deviations from the plan
 5. Remaining risks or follow-ups
 
+Example claim lines:
+1. CLAIM: `bun run test` exits 0 (tests pass)
+2. CLAIM: `bun run typecheck` exits 0 (no type errors)
+
 If blocked, stop safely and report the exact blocker plus the smallest next action.
+
+## Lane brief: architect
+Design the immutable acceptance gate only. Stay read-only.
+
+## Lane brief: builder
+Implement against the shared tree as the sole writer. Emit mechanically extractable CLAIM lines for every validation assertion.

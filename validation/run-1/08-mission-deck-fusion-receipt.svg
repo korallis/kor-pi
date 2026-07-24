@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1384" height="205" viewBox="0 0 1384 205" role="img" aria-labelledby="title desc">
+  <title id="title">Mission Deck — fusion receipt</title>
+  <desc id="desc">Timeline with fusion receipt after anonymized reduction</desc>
+  <rect width="100%" height="100%" rx="12" fill="#0d1117"/>
+  <circle cx="22" cy="20" r="5" fill="#ff5f57"/><circle cx="39" cy="20" r="5" fill="#febc2e"/><circle cx="56" cy="20" r="5" fill="#28c840"/>
+  <text x="692" y="25" text-anchor="middle" class="title">Mission Deck — fusion receipt</text>
+  <line x1="0" y1="38" x2="1384" y2="38" stroke="#30363d"/>
+  <text x="24" y="65" class="terminal-line">KOR MISSION DECK · /fusion · sota · fusion-reduce · 2s · $0.0000</text>
+  <text x="24" y="84" class="terminal-line">●  fusion       · calls 2/3</text>
+  <text x="24" y="103" class="terminal-line">⚗ fusion fused: 4 consensus · 1 conflict resolved · A-only 1 · B-only 2 · 0 discarded</text>
+  <text x="24" y="122" class="terminal-line">▸ ◆ fable 5 (ARCHITECT) · drafting constraints and failure modes  2s · 0 tok · │ ▶ GPT 5.6 sol (BUILDER) · probing concrete implementation paths  2s · 0 tok · </text>
+  <text x="24" y="141" class="terminal-line">$0.00                                                                          │ $0.00                                                                         </text>
+  <text x="24" y="160" class="terminal-line">  └ read docs/fusionspec.md                                                    │   └ read package.json                                                         </text>
+  <text x="24" y="179" class="terminal-line">⇥ focus · ^K inspect · esc cancel</text>
+  <style>
+    .title { fill: #8b949e; font: 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .terminal-line { fill: #e6edf3; font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre; }
+  </style>
+</svg>

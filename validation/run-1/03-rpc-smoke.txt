@@ -1,0 +1,3 @@
+$ node scripts/smoke-rpc.mjs
+[CHECK] RPC package load PASS — 23 commands/resources discovered from one bootstrap
+EXIT:0

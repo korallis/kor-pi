@@ -12,6 +12,7 @@ kor-pi has two whole-pair profiles. Profiles select compute; roles remain model-
   "maxWorkflowCalls": 64,
   "timeoutSeconds": 3600,
   "maxCorrections": 2,
+  "planOutputDir": ".kor",
   "profiles": {
     "sota": {
       "architect": { "model": "claude-agent-sdk/claude-fable-5", "thinking": "xhigh" },
@@ -22,9 +23,14 @@ kor-pi has two whole-pair profiles. Profiles select compute; roles remain model-
       "builder": { "model": "openai-codex/gpt-5.6-terra", "thinking": "high" }
     }
   },
-  "roles": {}
+  "roles": {
+    "scout": { "thinking": { "architect": "medium", "builder": "medium", "reducer": "medium" } },
+    "builder": { "thinking": { "verifier": "medium", "reducer": "medium" } }
+  }
 }
 ```
+
+`planOutputDir` is a relative workspace path for human plan checkpoints (default `.kor`). Role thinking may tune `architect`, `builder`, `reducer`, and `verifier` only — never models.
 
 Profile names are fixed. A profile must define both lanes with valid `provider/model` identities. Identical lanes are invalid. Shipped/project pairs must be cross-family. A known same-family explicit user override is accepted only with a prominent warning. There is no automatic model fallback.
 

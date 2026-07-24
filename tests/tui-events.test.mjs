@@ -13,8 +13,8 @@ test("recorded JSONL fixture contract covers message_update and tool lifecycle e
     JSON.stringify({ type: "message_end", message: { role: "assistant", usage: { input: 2, output: 3 } } }),
   ].join("\n");
   assert.match(jsonl, /message_update/);
-  assert.equal(KOR_EVENT_KINDS.length, 17);
-  for (const name of ["run-start", "lane-stream", "lane-tool", "gate-sealed", "envelope", "run-cancelled", "run-done"]) assert.ok(KOR_EVENT_KINDS.includes(name));
+  assert.equal(KOR_EVENT_KINDS.length, 18);
+  for (const name of ["run-start", "lane-stream", "lane-tool", "lane-activity", "gate-sealed", "envelope", "run-cancelled", "run-done"]) assert.ok(KOR_EVENT_KINDS.includes(name));
 });
 
 test("secret redaction removes tokens, cookies, env credentials, and truncates previews", () => {
