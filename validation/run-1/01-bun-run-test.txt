@@ -1,0 +1,125 @@
+$ bun run typecheck && bun run validate && bun run behavioral && bun run smoke
+$ tsc --noEmit
+$ node scripts/validate.mjs
+[CHECK] package manifest PASS
+[CHECK] Bun is the frozen package manager PASS
+[CHECK] evidence version matches package PASS
+[CHECK] single bootstrap extension PASS
+[CHECK] focused prompt collisions removed PASS — focused roles are extension handlers
+[CHECK] schema version 2 PASS
+[CHECK] exactly two profiles PASS
+[CHECK] SOTA pair PASS
+[CHECK] workhorse pair PASS
+[CHECK] no role model routing PASS
+[CHECK] role scout PASS
+[CHECK] role planner PASS
+[CHECK] role builder PASS
+[CHECK] role reviewer PASS
+[CHECK] role security-reviewer PASS
+[CHECK] role documenter PASS
+[CHECK] command /kor-profile PASS
+[CHECK] command /kor-routes PASS
+[CHECK] command /kor-doctor PASS
+[CHECK] command /kor-config PASS
+[CHECK] command /kor-ui PASS
+[CHECK] command /scout PASS
+[CHECK] command /plan PASS
+[CHECK] command /build PASS
+[CHECK] command /review PASS
+[CHECK] command /security PASS
+[CHECK] command /document PASS
+[CHECK] command /parallel PASS
+[CHECK] command /debate PASS
+[CHECK] command /coordinate PASS
+[CHECK] command /team PASS
+[CHECK] command /opinion PASS
+[CHECK] command /fusion PASS
+[CHECK] command /auto-validate PASS
+[CHECK] command /kor-replay PASS
+[CHECK] kernel owns physical child creation PASS — extensions/kernel/index.ts
+[CHECK] profile selection surface PASS
+[CHECK] review envelope and immutable gate PASS
+[CHECK] security hardening PASS
+[CHECK] artifact provenance contract PASS
+[CHECK] Mission Deck default-on PASS
+[CHECK] kernel event streaming PASS
+[CHECK] complementary briefs and anonymized reduction PASS
+[CHECK] claim verification and plan checkpoint PASS
+[CHECK] no legacy namespace PASS
+[CHECK] fusion-native docs PASS
+[CHECK] shipped role thinking defaults PASS
+[RESULT] PASS — kor-pi 3 fusion-native static contract validated
+$ node scripts/run-behavioral-tests.mjs
+✔ run freezes profile routes, private modes, calls ledger, and provenance-ready manifest (57.0635ms)
+✔ artifact writes reject symlink targets without modifying external files (6.636209ms)
+✔ summary accounting equals calls ledger totals (28.560208ms)
+✔ extractClaims reads numbered CLAIM lines (0.512667ms)
+✔ parseClaimVerdicts fails closed on garbage (0.370791ms)
+✔ coordinate and auto-validate insert verify-claims (5.651542ms)
+✔ one bootstrap registers every standalone focused and team command (0.929084ms)
+✔ fusion kernel owns child creation, retry, call budget, writer lock, and envelope (0.105792ms)
+✔ doctor and kernel share provider extension discovery (0.0915ms)
+✔ coordinate orders gate before reviews and documenter after passing envelopes (0.083958ms)
+✔ version-2 profile schema accepts exactly sota/workhorse and rejects role models (10.370458ms)
+✔ Grok registry thinking ceiling rejects xhigh (0.20425ms)
+✔ agent capability ceilings preserve reviewer bash but no scout/planner shell (6.336375ms)
+✔ cross-family validation rejects identical and shipped same-family pairs (9.483667ms)
+✔ coordinate uses one shared correction cap for gate and review failures (0.469833ms)
+✔ coordinate review corrections are seeded with request, plan, and learnings (13.33325ms)
+✔ coordinate completion executes a fail-closed gate, review, evidence, and documentation matrix (0.230708ms)
+✔ debate bounds rounds and fuses each participant position (0.372667ms)
+✔ debate uses fresh pair-plus-reducer judge and preserves dissent (0.119959ms)
+✔ debate handoffs stay linear via latest positions plus running summary (0.067875ms)
+✔ package agents expose complementary per-lane briefs (5.094209ms)
+✔ worker brief is neutral and not a seventh ROLE_NAMES entry (0.342167ms)
+✔ kernel composes lane briefs and planner generator-critic (24.031458ms)
+✔ explicit version-1 migration maps planner/builder and reports discarded routes (1.745916ms)
+✔ project config trust rejects profile model redefinition and capability escalation (0.333083ms)
+✔ mission report totals stages and per-model split (0.82275ms)
+✔ tool collapse merges consecutive reads (3.642875ms)
+✔ parallel rejects writer topology overlap before fused cells start (0.333042ms)
+✔ parallel runs logical fusion cells through physical concurrency budget (0.115458ms)
+✔ coordinate supports plan-only and from-plan checkpoints (0.562584ms)
+✔ fusion uses neutral worker brief instead of planner contract alone (0.095ms)
+✔ kor-replay command is registered (0.056333ms)
+✔ profile precedence: session beats startup and environment (1.161625ms)
+✔ explicit lane flags beat selected workhorse profile atomically (0.172417ms)
+✔ reducer order is deterministic per run id and swaps across seeds (1.349916ms)
+✔ agreement signal escalates on divergence and calms on overlap (0.470916ms)
+✔ fusion header parse fails closed without structured JSON (0.733709ms)
+✔ kernel reducePair prompt contract strips model labels (24.780125ms)
+✔ authoritative review envelope never downgrades either-lane BLOCKER (0.4285ms)
+✔ strict review parser rejects passing verdict with unresolved high finding (0.492542ms)
+✔ two passing lanes aggregate to PASS WITH NOTES when either has notes (0.06175ms)
+✔ passing review contracts require concrete evidence and residual-risk assessment (0.881584ms)
+✔ review contracts reject coerced values, empty finding evidence, and unknown finding fields (0.134667ms)
+✔ timeout and cancel terminate physical child work (66.983375ms)
+✔ cancellation kills descendant/grandchild process tree (439.700833ms)
+✔ a successful parent cannot leave a background descendant running (445.897583ms)
+✔ child output is bounded while streams continue to drain (53.290375ms)
+✔ physical concurrency semaphore enforces budget bound (22.660083ms)
+✔ immutable gate seal passes unchanged and rejects tampering (27.039417ms)
+✔ typed subagent single/parallel/chain return fused logical role results (0.760792ms)
+✔ typed tool exposes no lane, model, topology, or solo bypass parameter (0.307875ms)
+✔ coordinate live snapshot shows rail lanes gate envelope and usage (18.421ms)
+✔ focus cycles and compact/off modes render deterministically (0.694166ms)
+✔ mission deck 2.0 shows model-first cards, fusion receipts, and overlay contract (5.123708ms)
+✔ recorded JSONL fixture contract covers message_update and tool lifecycle event kinds (0.396625ms)
+✔ secret redaction removes tokens, cookies, env credentials, and truncates previews (0.37675ms)
+✔ event subscriber fault isolation and leak-free disposal (0.112291ms)
+✔ streaming deltas do not double-count finalized usage (0.275625ms)
+✔ responsive snapshot tiers match the Mission Deck width contract (0.688167ms)
+✔ TwoCol snapshots clamp every ANSI line at all plan widths (4.965334ms)
+✔ property-style arbitrary content never exceeds widths 50 through 220 (12.098708ms)
+✔ monochrome snapshot preserves icon plus text semantics (0.247584ms)
+ℹ tests 62
+ℹ suites 0
+ℹ pass 62
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1548.402417
+$ node scripts/smoke-rpc.mjs
+[CHECK] RPC package load PASS — 23 commands/resources discovered from one bootstrap
+EXIT:0

@@ -5,6 +5,7 @@
   "maxWorkflowCalls": 64,
   "timeoutSeconds": 3600,
   "maxCorrections": 2,
+  "planOutputDir": ".kor",
   "profiles": {
     "sota": {
       "architect": {
@@ -27,5 +28,39 @@
       }
     }
   },
-  "roles": {}
+  "roles": {
+    "scout": {
+      "thinking": {
+        "architect": "medium",
+        "builder": "medium",
+        "reducer": "medium"
+      }
+    },
+    "planner": {
+      "thinking": {
+        "reducer": "medium"
+      }
+    },
+    "builder": {
+      "thinking": {
+        "verifier": "medium",
+        "reducer": "medium"
+      }
+    },
+    "reviewer": {
+      "thinking": {
+        "reducer": "medium"
+      }
+    },
+    "security-reviewer": {
+      "thinking": {
+        "reducer": "medium"
+      }
+    },
+    "documenter": {
+      "thinking": {
+        "reducer": "medium"
+      }
+    }
+  }
 }

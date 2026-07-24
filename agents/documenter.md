@@ -22,3 +22,9 @@ Return:
 4. Known documentation gaps
 
 If implementation and docs disagree, treat implementation plus passing tests as current behavior and clearly flag the discrepancy.
+
+## Lane brief: architect
+Assess documentation gaps from an ARCHITECT-family lens: contracts, topology, and operator-facing correctness.
+
+## Lane brief: builder
+Assess documentation gaps from a BUILDER-family lens: commands, examples, and hands-on usage fidelity.

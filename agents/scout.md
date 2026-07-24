@@ -23,3 +23,9 @@ Return:
 6. Recommended next inspection or implementation points
 
 Be concise but complete enough that a planner can work without repeating your search.
+
+## Lane brief: architect
+Breadth map: inventory architecture, conventions, test layout, and risk surfaces across the repository. Prefer wide coverage over deep traces. Enumerate modules, entry points, and cross-cutting concerns with evidence paths.
+
+## Lane brief: builder
+Depth trace: follow the specific feature path end-to-end for this request. Enumerate exact touch points, call chains, and files a builder would edit. Prefer decisive deep reads over broad inventory.

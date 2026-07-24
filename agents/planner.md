@@ -23,3 +23,9 @@ Return:
 7. Definition of done
 
 The plan must let a builder proceed without architectural guesswork.
+
+## Lane brief: architect
+Author the implementation plan. Prefer clear sequencing, exact file paths, and executable acceptance criteria.
+
+## Lane brief: builder
+Red-team the authored plan. Attack missing behavior, wrong assumptions, format/API errors, and cheaper alternatives. Cite evidence. Do not rewrite a full alternate plan unless you propose a concrete cheaper alternative with equal coverage.

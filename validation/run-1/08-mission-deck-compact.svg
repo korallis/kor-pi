@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="716" height="186" viewBox="0 0 716 186" role="img" aria-labelledby="title desc">
+  <title id="title">Mission Deck — compact mode</title>
+  <desc id="desc">Compact presentation: timeline/header only</desc>
+  <rect width="100%" height="100%" rx="12" fill="#0d1117"/>
+  <circle cx="22" cy="20" r="5" fill="#ff5f57"/><circle cx="39" cy="20" r="5" fill="#febc2e"/><circle cx="56" cy="20" r="5" fill="#28c840"/>
+  <text x="358" y="25" text-anchor="middle" class="title">Mission Deck — compact mode</text>
+  <line x1="0" y1="38" x2="716" y2="38" stroke="#30363d"/>
+  <text x="24" y="65" class="terminal-line">KOR MISSION DECK · /coordinate · sota · build · 2s · $0.0000</text>
+  <text x="24" y="84" class="terminal-line">●  scout        · ⛨#a1b2c3d4 RED/ · calls 6/64</text>
+  <text x="24" y="103" class="terminal-line">✔  plan        </text>
+  <text x="24" y="122" class="terminal-line">●  build       </text>
+  <text x="24" y="141" class="terminal-line">⚗ scout fused: 9 consensus · 2 conflicts resolved · A-only 3 · B-only 1 · 0</text>
+  <text x="24" y="160" class="terminal-line">discarded</text>
+  <style>
+    .title { fill: #8b949e; font: 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .terminal-line { fill: #e6edf3; font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre; }
+  </style>
+</svg>

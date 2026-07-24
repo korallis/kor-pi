@@ -35,7 +35,7 @@ for (const role of roles) {
 }
 const commandSource = text("extensions/commands.ts");
 const registeredCommandSource = `${commandSource}\n${text("extensions/tui/deck.ts")}`;
-for (const name of ["kor-profile","kor-routes","kor-doctor","kor-config","kor-ui","scout","plan","build","review","security","document","parallel","debate","coordinate","team","opinion","fusion","auto-validate"]) {
+for (const name of ["kor-profile","kor-routes","kor-doctor","kor-config","kor-ui","scout","plan","build","review","security","document","parallel","debate","coordinate","team","opinion","fusion","auto-validate","kor-replay"]) {
   check(`command /${name}`, registeredCommandSource.includes(`registerCommand("${name}"`) || registeredCommandSource.includes(`command("${name}"`) || registeredCommandSource.includes(`focused("${name}"`));
 }
 const extensionFiles = [];
@@ -46,11 +46,14 @@ check("kernel owns physical child creation", spawners.length > 0 && spawners.eve
 check("profile selection surface", commandSource.includes("KOR_PI_APPROVE_PROJECT_RESOURCES") && text("extensions/config.ts").includes("KOR_PI_PROFILE") && text("extensions/kor-pi.ts").includes("kor-profile"));
 check("review envelope and immutable gate", text("extensions/kernel/index.ts").includes("buildReviewEnvelope") && text("extensions/kernel/index.ts").includes("sealArtifact"));
 check("security hardening", ["O_NOFOLLOW", "MAX_CAPTURE_BYTES", "review cannot pass without evidence", "coordinateCompletionSatisfied"].every((token) => `${text("extensions/kernel/index.ts")}\n${commandSource}`.includes(token)));
-check("artifact provenance contract", ["calls.jsonl", "routes.json", "provenance.json", "summary.json"].every((token) => text("extensions/kernel/index.ts").includes(token)));
+check("artifact provenance contract", ["calls.jsonl", "routes.json", "provenance.json", "summary.json", "events.jsonl", "report.md", "learnings.md"].every((token) => text("extensions/kernel/index.ts").includes(token)));
 check("Mission Deck default-on", text("extensions/kor-pi.ts").includes("registerMissionDeck") && ["events.ts", "layout.ts", "deck.ts", "footer.ts", "panels.ts"].every((file) => fs.existsSync(path.join(root, "extensions", "tui", file))));
 check("kernel event streaming", text("extensions/kernel/index.ts").includes("message_update") && text("extensions/kernel/index.ts").includes("tool_execution_start") && text("extensions/kernel/index.ts").includes("missionEvents.publish"));
+check("complementary briefs and anonymized reduction", text("extensions/kernel/index.ts").includes("parseFusionHeader") && text("extensions/kernel/index.ts").includes("SOURCE A") && text("agents/scout.md").includes("Lane brief: architect"));
+check("claim verification and plan checkpoint", text("extensions/kernel/index.ts").includes("verifyClaims") && text("extensions/commands.ts").includes("--plan-only") && text("extensions/commands.ts").includes("kor-replay"));
 check("no legacy namespace", extensionFiles.every((file) => !fs.readFileSync(file, "utf8").includes("@mariozechner/")));
 check("fusion-native docs", text("README.md").toLowerCase().includes("workhorse") && text("docs/fusionspec.md").includes("Release acceptance criteria"));
+check("shipped role thinking defaults", Boolean(config.roles?.scout?.thinking?.reducer) && config.planOutputDir === ".kor");
 
 if (failures) { console.log(`[RESULT] FAIL — ${failures} check(s) failed`); process.exit(1); }
 console.log(`[RESULT] PASS — kor-pi 3 fusion-native static contract validated`);

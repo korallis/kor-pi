@@ -11,7 +11,7 @@ export type AgentScope = "user" | "project" | "both";
 
 export interface LaneConfig { model: string; thinking: ThinkingLevel; }
 export interface ProfileConfig { architect: LaneConfig; builder: LaneConfig; }
-export interface RoleThinking { architect?: ThinkingLevel; builder?: ThinkingLevel; reducer?: ThinkingLevel; }
+export interface RoleThinking { architect?: ThinkingLevel; builder?: ThinkingLevel; reducer?: ThinkingLevel; verifier?: ThinkingLevel; }
 export interface RoleOverride { tools?: string[]; thinking?: RoleThinking; }
 export interface KorConfig {
   version: 2;
@@ -20,16 +20,19 @@ export interface KorConfig {
   maxWorkflowCalls: number;
   timeoutSeconds: number;
   maxCorrections: number;
+  planOutputDir?: string;
   profiles: Record<ProfileName, ProfileConfig>;
   roles: Partial<Record<RoleName, RoleOverride>>;
   providerFamilies?: Record<string, string>;
 }
+export interface LaneBriefs { architect: string; builder: string; }
 export interface AgentConfig {
   name: RoleName;
   description: string;
   topology: Topology;
   tools: string[];
   systemPrompt: string;
+  briefs: LaneBriefs;
   source: "package" | "project";
   filePath: string;
 }
@@ -74,10 +77,10 @@ const ROLE_SET = new Set<string>(ROLE_NAMES);
 const PROFILE_SET = new Set<string>(PROFILE_NAMES);
 const TOOL_SET = new Set<string>(ALLOWED_TOOLS);
 const THINKING_SET = new Set<string>(THINKING_LEVELS);
-const TOP_LEVEL = new Set(["version", "activeProfile", "maxParallel", "maxWorkflowCalls", "timeoutSeconds", "maxCorrections", "profiles", "roles", "providerFamilies"]);
+const TOP_LEVEL = new Set(["version", "activeProfile", "maxParallel", "maxWorkflowCalls", "timeoutSeconds", "maxCorrections", "planOutputDir", "profiles", "roles", "providerFamilies"]);
 const ROLE_FIELDS = new Set(["tools", "thinking"]);
 const LANE_FIELDS = new Set(["model", "thinking"]);
-const THINKING_FIELDS = new Set(["architect", "builder", "reducer"]);
+const THINKING_FIELDS = new Set(["architect", "builder", "reducer", "verifier"]);
 
 function record(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -123,6 +126,11 @@ export function validateConfig(raw: unknown, source: string, options: { partial?
   bounded(raw.maxWorkflowCalls, 8, 256, "maxWorkflowCalls", !partial);
   bounded(raw.timeoutSeconds, 60, 7200, "timeoutSeconds", !partial);
   bounded(raw.maxCorrections, 0, 5, "maxCorrections", !partial);
+  if (raw.planOutputDir !== undefined) {
+    if (typeof raw.planOutputDir !== "string" || !raw.planOutputDir.trim() || path.isAbsolute(raw.planOutputDir) || raw.planOutputDir.split(/[\\/]/).includes("..")) {
+      throw new Error(`planOutputDir must be a relative path without '..': ${source}`);
+    }
+  }
 
   if (options.project && raw.profiles !== undefined) throw new Error(`project config cannot redefine profile models: ${source}`);
   if (options.project && raw.providerFamilies !== undefined) throw new Error(`project config cannot redefine provider families: ${source}`);
@@ -191,8 +199,15 @@ export function intersectTools(requested: string[] | undefined, ceiling: string[
 export function mergeConfig(base: KorConfig, override: Partial<KorConfig>, options: { source?: string; project?: boolean } = {}): KorConfig {
   const source = options.source ?? "config override";
   const next = clone(base);
-  for (const key of ["activeProfile", "maxParallel", "maxWorkflowCalls", "timeoutSeconds", "maxCorrections"] as const) {
-    if (override[key] !== undefined) (next as any)[key] = override[key];
+  for (const key of ["activeProfile", "maxParallel", "maxWorkflowCalls", "timeoutSeconds", "maxCorrections", "planOutputDir"] as const) {
+    if (override[key] !== undefined) {
+      if (key === "activeProfile") next.activeProfile = override.activeProfile as ProfileName;
+      else if (key === "maxParallel") next.maxParallel = override.maxParallel as number;
+      else if (key === "maxWorkflowCalls") next.maxWorkflowCalls = override.maxWorkflowCalls as number;
+      else if (key === "timeoutSeconds") next.timeoutSeconds = override.timeoutSeconds as number;
+      else if (key === "maxCorrections") next.maxCorrections = override.maxCorrections as number;
+      else next.planOutputDir = override.planOutputDir;
+    }
   }
   if (override.profiles) {
     for (const name of PROFILE_NAMES) {
@@ -303,17 +318,44 @@ export function resolveRunProfile(cwd: string, options: ResolveOptions = {}): Re
   };
 }
 
+function parseLaneBriefs(body: string, role: string): { systemPrompt: string; briefs: LaneBriefs } {
+  const architectMatch = body.match(/##\s*Lane brief:\s*architect\s*\n([\s\S]*?)(?=\n##\s*Lane brief:|\s*$)/i);
+  const builderMatch = body.match(/##\s*Lane brief:\s*builder\s*\n([\s\S]*?)(?=\n##\s*Lane brief:|\s*$)/i);
+  const systemPrompt = body
+    .replace(/##\s*Lane brief:\s*architect\s*\n[\s\S]*?(?=\n##\s*Lane brief:|\s*$)/i, "")
+    .replace(/##\s*Lane brief:\s*builder\s*\n[\s\S]*?(?=\n##\s*Lane brief:|\s*$)/i, "")
+    .trim();
+  const briefs: LaneBriefs = {
+    architect: (architectMatch?.[1] ?? `Execute the ${role} role with an ARCHITECT-family lens.`).trim(),
+    builder: (builderMatch?.[1] ?? `Execute the ${role} role with a BUILDER-family lens.`).trim(),
+  };
+  return { systemPrompt, briefs };
+}
+
 function loadAgentFile(file: string, source: "package" | "project"): AgentConfig {
   const text = fs.readFileSync(file, "utf8");
   const { frontmatter, body } = parseFrontmatter<Record<string, string>>(text);
   if (!ROLE_SET.has(frontmatter.name)) throw new Error(`unknown role in ${file}`);
   if (!frontmatter.description || !frontmatter.topology) throw new Error(`agent needs description and topology: ${file}`);
-  if ((frontmatter as any).model || (frontmatter as any).thinking) throw new Error(`agent frontmatter cannot own model/thinking: ${file}`);
+  const forbidden = frontmatter as Record<string, string>;
+  if (forbidden.model || forbidden.thinking) throw new Error(`agent frontmatter cannot own model/thinking: ${file}`);
   const topology = frontmatter.topology as Topology;
   if (!["fused-read", "gated-write", "fused-review", "fused-documentation"].includes(topology)) throw new Error(`invalid topology in ${file}`);
   const tools = frontmatter.tools?.split(",").map((item) => item.trim()).filter(Boolean) ?? [];
   if (!tools.length || tools.some((tool) => !TOOL_SET.has(tool))) throw new Error(`invalid tools in ${file}`);
-  return { name: frontmatter.name as RoleName, description: frontmatter.description, topology, tools, systemPrompt: body.trim(), source, filePath: file };
+  const { systemPrompt, briefs } = parseLaneBriefs(body, frontmatter.name);
+  return { name: frontmatter.name as RoleName, description: frontmatter.description, topology, tools, systemPrompt, briefs, source, filePath: file };
+}
+
+/** Neutral dual-lane brief for `/fusion` (not a seventh role contract). */
+export function loadWorkerBrief(): string {
+  const file = path.join(PACKAGE_AGENTS_DIR, "worker.md");
+  if (!fs.existsSync(file)) {
+    return "You are a neutral fusion worker. Answer the task directly with evidence. Do not force a plan-shaped response.";
+  }
+  const text = fs.readFileSync(file, "utf8");
+  const { body } = parseFrontmatter<Record<string, string>>(text);
+  return body.trim();
 }
 export function discoverAgents(cwd: string, scope: AgentScope = "user", options: { allowProjectConfig?: boolean; projectTrusted?: boolean } = {}): { agents: AgentConfig[]; config: KorConfig; configPaths: string[]; projectConfigPath: string | null; projectConfigLoaded: boolean } {
   const packageAgents = ROLE_NAMES.map((name) => loadAgentFile(path.join(PACKAGE_AGENTS_DIR, `${name}.md`), "package"));

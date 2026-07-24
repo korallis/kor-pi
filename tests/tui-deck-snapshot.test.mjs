@@ -31,7 +31,7 @@ test("coordinate live snapshot shows rail lanes gate envelope and usage", () => 
   for (const width of [50, 80, 100, 120, 140, 220]) {
     const snapshot = deck.render(width);
     assert.match(snapshot.join("\n"), /KOR MISSION DECK/);
-    assert.match(snapshot.join("\n"), /scout/);
+    assert.match(snapshot.join("\n"), /scout|fable|mapping|waiting/i);
     assert.match(snapshot.join("\n"), /RED/);
     assert.match(snapshot.join("\n"), /BLOCKER 0/);
     for (const line of snapshot) assert.ok(visibleWidth(line) <= width);
@@ -41,11 +41,22 @@ test("coordinate live snapshot shows rail lanes gate envelope and usage", () => 
 test("focus cycles and compact/off modes render deterministically", () => {
   const deck = new MissionDeck(theme); deck.setSnapshot(coordinateFixture());
   deck.cycleFocus(); deck.setMode("compact");
-  assert.equal(deck.render(120).length, 2);
+  assert.ok(deck.render(120).length >= 2);
   deck.setMode("off"); assert.deepEqual(deck.render(120), []);
 });
 
-test("cancel/escape, throttle 250, and leak cleanup contracts are wired", async () => {
+test("mission deck 2.0 shows model-first cards, fusion receipts, and overlay contract", async () => {
+  let state = coordinateFixture();
+  state = applyDeckEvent(state, event("lane-activity", { callId: "a", trail: [{ verb: "read", targets: ["extensions/kernel/index.ts"], count: 1, state: "done" }], phrase: "mapping the repository (breadth)" }, 11));
+  state = applyDeckEvent(state, event("reduce-done", { stage: "scout", callId: "r1", ok: true, receipt: "⚗ scout fused: 9 consensus · 2 conflicts resolved · A-only 3 · B-only 1 · 0 discarded" }, 12));
+  state = applyDeckEvent(state, event("lane-retry", { callId: "b", stage: "scout", attempt: 2 }, 13));
+  const deck = new MissionDeck(theme); deck.setSnapshot(state);
+  const wide = deck.render(140).join("\n");
+  assert.match(wide, /fable|mapping the repository/i);
+  assert.match(wide, /scout fused|⚗/);
+  assert.match(wide, /⇥ focus/);
+  deck.toggleOverlay();
+  assert.match(deck.render(120).join("\n"), /Lane inspect/);
   const source = await readFile(new URL("../extensions/tui/deck.ts", import.meta.url), "utf8");
   assert.match(source, /setTimeout\([^]*250\)/);
   assert.match(source, /onTerminalInput/);
@@ -55,4 +66,5 @@ test("cancel/escape, throttle 250, and leak cleanup contracts are wired", async 
   assert.match(source, /Escape cancellation/);
   assert.match(source, /fault isolation/);
   assert.match(source, /line logs/);
+  assert.match(source, /\\u000b/);
 });

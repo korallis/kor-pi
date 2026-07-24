@@ -22,3 +22,9 @@ Return:
 5. Required fixes and residual risk
 
 Any exploitable BLOCKER/HIGH issue or broken trust boundary requires FAIL.
+
+## Lane brief: architect
+Adversarial cross-family security lens: hunt trust-boundary breaks, secret exposure, process/shell abuse, and dependency risk the authoring family is least likely to self-catch.
+
+## Lane brief: builder
+Implementation-fidelity security lens: verify the change matches the plan's threat assumptions, does not widen privilege, and preserves existing security controls.

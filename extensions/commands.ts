@@ -14,6 +14,7 @@ import {
   DEFAULT_CONFIG_PATH,
   discoverAgents,
   loadKorConfig,
+  loadWorkerBrief,
   migrateV1,
   resolveRunProfile,
   validateConfig,
@@ -22,18 +23,18 @@ import {
 import {
   FusionKernel,
   PASSING_VERDICTS,
-  READ_ONLY_TOOLS,
   mapWithConcurrencyLimit,
   providerExtensionPath,
   reviewPassed,
   runUvGate,
+  sha256,
   writeArtifact,
   writeJson,
-  type FusedResult,
   type ReviewEnvelope,
   type ReviewResult,
   type RunContext,
 } from "./kernel/index.ts";
+import { buildMissionReport, listArtifactNames } from "./kernel/report.ts";
 
 interface SessionState {
   profile?: ProfileName;
@@ -79,6 +80,31 @@ function notifyResult(pi: ExtensionAPI, title: string, run: RunContext, body: st
 }
 function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 
+async function writeWorkspacePlan(run: RunContext, planText: string): Promise<string> {
+  const relativeDir = run.profile.config.planOutputDir?.trim() || ".kor";
+  const dir = path.resolve(run.cwd, relativeDir);
+  await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+  const file = path.join(dir, `plan-${run.id}.md`);
+  await fs.promises.writeFile(file, `${planText.trim()}\n`, { mode: 0o600 });
+  await writeArtifact(run, "planner/workspace-plan-path.txt", `${path.relative(run.cwd, file)}\n`);
+  return file;
+}
+
+function extractAcceptanceCriteria(planText: string): string {
+  const match = planText.match(/(?:acceptance criteria|validation matrix|definition of done)[\s\S]*?(?=\n## |\n# |\s*$)/i);
+  return (match?.[0] ?? planText).slice(0, 8_000);
+}
+
+async function ensureGitignoreKor(cwd: string): Promise<void> {
+  const gitignore = path.join(cwd, ".gitignore");
+  const marker = ".kor/";
+  try {
+    const existing = fs.existsSync(gitignore) ? await fs.promises.readFile(gitignore, "utf8") : "";
+    if (existing.split(/\r?\n/).some((line) => line.trim() === marker)) return;
+    await fs.promises.appendFile(gitignore, `${existing.endsWith("\n") || !existing ? "" : "\n"}${marker}\n`);
+  } catch { /* best-effort */ }
+}
+
 export function coordinateCompletionSatisfied(gateOk: boolean, correctness: ReviewEnvelope, security: ReviewEnvelope, documentationCompleted: boolean): boolean {
   return gateOk && reviewPassed(correctness) && reviewPassed(security) && documentationCompleted;
 }
@@ -123,7 +149,8 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
       "Profiles: /kor-profile /kor-routes /kor-config /kor-doctor · UI: /kor-ui full|compact|off",
       "Focused: /scout /plan /build /review /security /document",
       "Team: /parallel /debate /coordinate /team",
-      "Harness: /opinion /fusion /auto-validate /thinking /system-prompt /fh-reset",
+      "Harness: /opinion /fusion /auto-validate /thinking /system-prompt /fh-reset /kor-replay",
+      "Plan checkpoint: /coordinate --plan-only | --from-plan <file>",
       "Raw host chat is not fused; kor commands are.",
     ].join("\n"), "info"),
   });
@@ -248,16 +275,27 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
     try { const pair = await fusion.opinion(run, raw); await fusion.finalize(run, true, { reducerCalls: 0 }); notifyResult(pi, "Opinion (two independent lanes)", run, `### ARCHITECT\n${pair.architect.text}\n\n### BUILDER\n${pair.builder.text}`); }
     catch (error) { await fusion.finalize(run, false, { partial: true, error: errorText(error) }); throw error; }
   }));
-  pi.registerCommand("fusion", command("fusion", "Run two independent lanes and one fresh attributed reducer", async (raw, ctx, fusion, signal) => {
+  pi.registerCommand("fusion", command("fusion", "Run two independent lanes and one fresh attributed reducer with a neutral worker brief", async (raw, ctx, fusion, signal) => {
     if (!raw.trim()) throw new Error("Usage: /fusion <task>"); const run = await fusion.createRun(ctx.cwd, "fusion", raw, signal);
-    try { const result = await fusion.fusePair(run, "planner", raw, "fusion"); await fusion.finalize(run, true); notifyResult(pi, "Fusion", run, result.fused.text); }
+    try {
+      const workerBrief = loadWorkerBrief();
+      const result = await fusion.fusePair(run, "scout", `${raw}\n\nNeutral worker contract:\n${workerBrief}`, "fusion");
+      await fusion.finalize(run, true, { fusedMarkdown: result.fused.text, workerBrief: true });
+      notifyResult(pi, "Fusion", run, result.fused.text);
+    }
     catch (error) { await fusion.finalize(run, false, { error: errorText(error) }); throw error; }
   }));
-  pi.registerCommand("auto-validate", command("auto-validate", "Fuse a plan, design immutable RED gate, and execute one gated writer", async (raw, ctx, fusion, signal) => {
+  pi.registerCommand("auto-validate", command("auto-validate", "Fuse a plan, design immutable RED gate, execute one gated writer, and verify claims", async (raw, ctx, fusion, signal) => {
     if (!raw.trim()) throw new Error("Usage: /auto-validate <task>"); const run = await fusion.createRun(ctx.cwd, "auto-validate", raw, signal);
     try {
       const plan = await fusion.fusePair(run, "planner", `Plan this implementation and define executable acceptance criteria.\n\n${raw}`, "planner");
-      const gate = await fusion.runGatedWrite(run, raw, plan.fused.text); await fusion.finalize(run, gate.ok, { gateSha256: gate.digest, corrections: gate.corrections });
+      const gate = await fusion.runGatedWrite(run, raw, plan.fused.text);
+      if (gate.ok) {
+        const verified = await fusion.verifyClaims(run, gate.writer);
+        if (verified.refuted.length) throw new Error(`claim verification REFUTED: ${verified.refuted.map((item) => item.claim).join("; ")}`);
+      }
+      await fusion.collectChangeSet(run);
+      await fusion.finalize(run, gate.ok, { gateSha256: gate.digest, corrections: gate.corrections });
       notifyResult(pi, gate.ok ? "Auto-validate PASS" : "Auto-validate FAIL", run, `Gate: ${gate.ok ? "PASS" : "FAIL"}\nCorrections: ${gate.corrections}`, gate.ok, { gateDigest: gate.digest, gateBaseline: "RED", gateFinal: gate.ok ? "GREEN" : "RED" });
     } catch (error) { await fusion.finalize(run, false, { error: errorText(error) }); throw error; }
   }));
@@ -272,7 +310,16 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
       } else if (role === "documenter") {
         const result = await fusion.runFusedDocumentation(run, raw, "Focused documentation request; verify repository state before editing."); await fusion.finalize(run, true); notifyResult(pi, "Document", run, result.fused.text);
       } else {
-        const result = await fusion.fusePair(run, role, raw); await fusion.finalize(run, true); notifyResult(pi, role === "planner" ? "Plan" : "Scout", run, result.fused.text);
+        const result = await fusion.fusePair(run, role, raw);
+        if (role === "planner") {
+          await ensureGitignoreKor(ctx.cwd);
+          const planPath = await writeWorkspacePlan(run, result.fused.text);
+          await fusion.finalize(run, true, { fusedMarkdown: result.fused.text, planPath });
+          notifyResult(pi, "Plan", run, `${result.fused.text}\n\nWorkspace plan: \`${planPath}\``);
+        } else {
+          await fusion.finalize(run, true, { fusedMarkdown: result.fused.text });
+          notifyResult(pi, "Scout", run, result.fused.text);
+        }
       }
     } catch (error) { await fusion.finalize(run, false, { error: errorText(error) }); throw error; }
   });
@@ -296,51 +343,171 @@ export function registerKorCommands(pi: ExtensionAPI, startup: StartupOptions = 
   pi.registerCommand("debate", command("debate", "Fuse every participant/round and finish with pair-plus-reducer judging", async (raw, ctx, fusion, signal) => {
     const tokens = words(raw); const roles = parseRoles(option(tokens, "agents"), ["planner", "security-reviewer"]); const rounds = positive(option(tokens, "rounds"), "rounds", 1, 5, 2); const topic = tokens.join(" "); if (!topic) throw new Error("Usage: /debate [--agents planner,security-reviewer] [--rounds 2] <topic>");
     if (roles.length < 2 || roles.some((role) => !READ_ONLY_ROLES.has(role))) throw new Error("debate requires at least two read-only roles");
-    const run = await fusion.createRun(ctx.cwd, "debate", topic, signal); const history: string[] = [];
+    const run = await fusion.createRun(ctx.cwd, "debate", topic, signal);
+    const latestPositions = new Map<RoleName, string>();
+    let runningSummary = "";
     try {
       for (let round = 1; round <= rounds; round++) {
-        const positions = await mapWithConcurrencyLimit(roles, run.profile.config.maxParallel, (role) => fusion.fusePair(run, role, `Debate ${topic}. Round ${round}. Steel-man and rebut using all prior complete artifacts:\n${history.join("\n")}`, `debate/round-${round}/${role}`));
-        history.push(...positions.map((position) => position.fused.text));
+        const positions = await mapWithConcurrencyLimit(roles, run.profile.config.maxParallel, (role) => fusion.fusePair(
+          run, role,
+          `Debate ${topic}. Round ${round}. Steel-man and rebut using the curated handoff below (latest positions + running summary only).\n\nRUNNING SUMMARY:\n${runningSummary || "(none)"}\n\nLATEST POSITIONS:\n${[...latestPositions.entries()].map(([name, text]) => `### ${name}\n${text}`).join("\n\n") || "(none)"}`,
+          `debate/round-${round}/${role}`,
+        ));
+        for (let index = 0; index < roles.length; index += 1) latestPositions.set(roles[index], positions[index].fused.text);
+        const joined = [...latestPositions.entries()].map(([name, text]) => `${name}: ${text}`).join("\n");
+        runningSummary = `After round ${round}: ${joined.slice(0, 4_000)}`;
+        await writeArtifact(run, `debate/round-${round}/summary.md`, `${runningSummary}\n`);
       }
-      const judge = await fusion.fusePair(run, "planner", `Fresh judge: decide this debate from every full fused position. Preserve steel-manned dissent and uncertainty.\nTOPIC: ${topic}\n${history.join("\n\n")}`, "debate/judge");
-      await fusion.finalize(run, true, { rounds, participants: roles, freshJudge: true }); notifyResult(pi, "Debate verdict", run, judge.fused.text);
+      const judge = await fusion.fusePair(run, "planner", `Fresh judge: decide this debate from latest fused positions and the running summary. Preserve steel-manned dissent and uncertainty.\nTOPIC: ${topic}\n\nRUNNING SUMMARY:\n${runningSummary}\n\nLATEST POSITIONS:\n${[...latestPositions.entries()].map(([name, text]) => `### ${name}\n${text}`).join("\n\n")}`, "debate/judge");
+      await fusion.finalize(run, true, { rounds, participants: roles, freshJudge: true, fusedMarkdown: judge.fused.text }); notifyResult(pi, "Debate verdict", run, judge.fused.text);
     } catch (error) { await fusion.finalize(run, false, { rounds, participants: roles, error: errorText(error) }); throw error; }
   }));
 
-  pi.registerCommand("coordinate", command("coordinate", "Run fused scout/planner, immutable gated writer, dual reviews, corrections, and fused documentation", async (raw, ctx, fusion, signal) => {
-    const tokens = words(raw); const capRaw = option(tokens, "corrections"); const task = tokens.join(" "); if (!task) throw new Error("Usage: /coordinate [--corrections 2] <task>");
-    const run = await fusion.createRun(ctx.cwd, "coordinate", task, signal); const cap = positive(capRaw, "corrections", 0, 5, run.profile.config.maxCorrections);
+  pi.registerCommand("coordinate", command("coordinate", "Run fused scout/planner, immutable gated writer, claim verify, dual reviews, corrections, and fused documentation", async (raw, ctx, fusion, signal) => {
+    const tokens = words(raw);
+    const capRaw = option(tokens, "corrections");
+    const fromPlan = option(tokens, "from-plan");
+    const planOnly = tokens.includes("--plan-only");
+    if (planOnly) tokens.splice(tokens.indexOf("--plan-only"), 1);
+    const task = tokens.join(" ");
+    if (!task && !fromPlan) throw new Error("Usage: /coordinate [--corrections 2] [--plan-only] [--from-plan <file>] <task>");
+    const run = await fusion.createRun(ctx.cwd, "coordinate", task || `from-plan ${fromPlan}`, signal);
+    const cap = positive(capRaw, "corrections", 0, 5, run.profile.config.maxCorrections);
     try {
-      ctx.ui.setStatus("kor-pi", "coordinate: fused scout"); const scout = await fusion.fusePair(run, "scout", task, "scout");
-      ctx.ui.setStatus("kor-pi", "coordinate: fused planner"); const plan = await fusion.fusePair(run, "planner", `Plan this request using fused scout evidence.\n\nREQUEST:\n${task}\n\nSCOUT:\n${scout.fused.text}`, "planner");
-      ctx.ui.setStatus("kor-pi", "coordinate: immutable gate + one writer"); const gate = await fusion.runGatedWrite(run, task, plan.fused.text, cap);
+      let planText = "";
+      if (fromPlan) {
+        const planPath = path.resolve(ctx.cwd, fromPlan);
+        if (!fs.existsSync(planPath)) throw new Error(`--from-plan file not found: ${fromPlan}`);
+        planText = await fs.promises.readFile(planPath, "utf8");
+        const routes = JSON.parse(await fs.promises.readFile(path.join(run.dir, "routes.json"), "utf8")) as Record<string, unknown>;
+        routes.fromPlan = { path: planPath, hash: sha256(planText) };
+        await writeJson(run, "routes.json", routes);
+        await writeArtifact(run, "planner/fused.md", planText);
+      } else {
+        ctx.ui.setStatus("kor-pi", "coordinate: fused scout");
+        const scout = await fusion.fusePair(run, "scout", task, "scout");
+        ctx.ui.setStatus("kor-pi", "coordinate: fused planner");
+        const plan = await fusion.fusePair(run, "planner", `Plan this request using fused scout evidence.\n\nREQUEST:\n${task}\n\nSCOUT:\n${scout.fused.text}`, "planner");
+        planText = plan.fused.text;
+      }
+      await ensureGitignoreKor(ctx.cwd);
+      const workspacePlan = await writeWorkspacePlan(run, planText);
+      if (planOnly) {
+        await fusion.finalize(run, true, { planOnly: true, planPath: workspacePlan, fusedMarkdown: planText });
+        notifyResult(pi, "Coordinate plan-only", run, `Plan written for human review:\n\`${workspacePlan}\`\n\nResume with: /coordinate --from-plan ${path.relative(ctx.cwd, workspacePlan)} ${task}`);
+        return;
+      }
+      ctx.ui.setStatus("kor-pi", "coordinate: immutable gate + one writer");
+      const gate = await fusion.runGatedWrite(run, task || planText, planText, cap);
       if (!gate.ok) throw new Error("immutable gate failed; reviews and documentation skipped");
-      let corrections = gate.corrections; let correctness: ReviewResult; let security: ReviewResult;
+      let corrections = gate.corrections;
+      let learnings = await fs.promises.readFile(path.join(run.dir, "builder/learnings.md"), "utf8").catch(() => "# Builder learnings\n\n");
+      ctx.ui.setStatus("kor-pi", "coordinate: verify claims");
+      let verified = await fusion.verifyClaims(run, gate.writer);
+      while (verified.refuted.length) {
+        if (corrections >= cap) throw new Error("correction cap exhausted after REFUTED claims");
+        corrections += 1;
+        const builder = run.agents.get("builder"); if (!builder) throw new Error("builder role missing");
+        const writer = await fusion.runLane(run, {
+          role: builder, lane: "builder", stage: `claim-correction-${corrections}`, allowWrite: true, persistWriterSession: true,
+          task: fusion.buildReviewCorrectionPrompt({
+            request: task || planText, fusedPlan: planText, learnings,
+            correctness: { verdict: "FAIL", findings: [], evidence: ["claim verification"], requiredFixes: verified.refuted.map((item) => item.claim), residualRisk: "refuted claims", laneVerdicts: { architect: "FAIL", builder: "FAIL" }, authoritative: true },
+            security: { verdict: "PASS", findings: [], evidence: ["n/a"], requiredFixes: [], residualRisk: "n/a", laneVerdicts: { architect: "PASS", builder: "PASS" }, authoritative: true },
+          }) + `\n\nREFUTED CLAIMS:\n${JSON.stringify(verified.refuted, null, 2)}`,
+        });
+        if (writer.exitCode !== 0) throw new Error("claim correction writer failed");
+        const rerun = await runUvGate(gate.path, run.cwd, run.signal, gate.digest);
+        await writeArtifact(run, `builder/gate-claim-correction-${corrections}.txt`, `exit ${rerun.code}\n${rerun.stdout}${rerun.stderr}`);
+        if (rerun.code !== 0) throw new Error("immutable gate failed after claim correction");
+        verified = await fusion.verifyClaims(run, writer);
+      }
+      let changeset = await fusion.collectChangeSet(run);
+      const acceptance = extractAcceptanceCriteria(planText);
+      let correctness: ReviewResult; let security: ReviewResult;
       while (true) {
         ctx.ui.setStatus("kor-pi", "coordinate: dual correctness + security reviews");
+        const reviewTaskBase = [
+          `REQUEST:\n${task || "(from approved plan)"}`,
+          `ACCEPTANCE CRITERIA:\n${acceptance}`,
+          `GATE: GREEN digest #${gate.digest.slice(0, 12)}`,
+          `STATUS:\n${changeset.status || "(empty)"}`,
+          `DIFFSTAT:\n${changeset.stat || "(empty)"}`,
+          `DIFF:\n${changeset.diff || "(empty)"}`,
+        ].join("\n\n");
         [correctness, security] = await Promise.all([
-          fusion.runReviewPair(run, "reviewer", `Review actual tree against request and immutable green gate.\n${task}`, `reviewer/round-${corrections + 1}`),
-          fusion.runReviewPair(run, "security-reviewer", `Security-review actual tree, trust boundaries, process handling and dependencies.\n${task}`, `security-reviewer/round-${corrections + 1}`),
+          fusion.runReviewPair(run, "reviewer", `Review the code-computed changeset against the plan acceptance criteria and green gate.\n\n${reviewTaskBase}`, `reviewer/round-${corrections + 1}`),
+          fusion.runReviewPair(run, "security-reviewer", `Security-review the code-computed changeset, trust boundaries, process handling and dependencies.\n\n${reviewTaskBase}`, `security-reviewer/round-${corrections + 1}`),
         ]);
         if (reviewPassed(correctness.envelope) && reviewPassed(security.envelope)) break;
         if (corrections >= cap) throw new Error("correction cap exhausted; documentation skipped because fused review envelope failed");
         corrections += 1;
         const builder = run.agents.get("builder"); if (!builder) throw new Error("builder role missing");
-        const writer = await fusion.runLane(run, { role: builder, lane: "builder", stage: `review-correction-${corrections}`, allowWrite: true, task: `Correct every authoritative finding. Do not edit the sealed gate.\nCORRECTNESS:\n${JSON.stringify(correctness.envelope)}\nSECURITY:\n${JSON.stringify(security.envelope)}` } as any);
+        learnings = `${learnings}- Review correction ${corrections}: correctness=${correctness.envelope.verdict}; security=${security.envelope.verdict}\n`;
+        await writeArtifact(run, "builder/learnings.md", learnings);
+        const writer = await fusion.runLane(run, {
+          role: builder, lane: "builder", stage: `review-correction-${corrections}`, allowWrite: true, persistWriterSession: true,
+          task: fusion.buildReviewCorrectionPrompt({
+            request: task || planText, fusedPlan: planText, learnings,
+            correctness: correctness.envelope, security: security.envelope, changesetStat: changeset.stat,
+          }),
+        });
         if (writer.exitCode !== 0) throw new Error("review correction writer failed");
         const rerun = await runUvGate(gate.path, run.cwd, run.signal, gate.digest); await writeArtifact(run, `builder/gate-review-correction-${corrections}.txt`, `exit ${rerun.code}\n${rerun.stdout}${rerun.stderr}`); if (rerun.code !== 0) throw new Error("immutable gate failed after review correction");
+        changeset = await fusion.collectChangeSet(run);
+        learnings = `${learnings}- Post-correction changeset: ${changeset.stat.trim() || "(empty)"}\n`;
+        await writeArtifact(run, "builder/learnings.md", learnings);
       }
-      const docs = await fusion.runFusedDocumentation(run, task, `Gate PASS; correctness ${correctness.envelope.verdict}; security ${security.envelope.verdict}`, { path: gate.path, digest: gate.digest });
+      const docs = await fusion.runFusedDocumentation(run, task || planText, `Gate PASS; correctness ${correctness.envelope.verdict}; security ${security.envelope.verdict}`, { path: gate.path, digest: gate.digest });
       const documentationCompleted = docs.writer.exitCode === 0 && Boolean(docs.writer.text.trim());
       if (!coordinateCompletionSatisfied(gate.ok, correctness.envelope, security.envelope, documentationCompleted)) throw new Error("coordinate completion contract failed closed");
       await writeArtifact(run, "repository-validation.txt", "Immutable gate and both evidence-bearing authoritative review envelopes passed after fused documentation.\n");
       const completionRule = `gate=0; correctness/security=${PASSING_VERDICTS.join(" or ")} with evidence; no unresolved fixes; documentation success`;
-      await fusion.finalize(run, true, { corrections, correctness: correctness.envelope.verdict, security: security.envelope.verdict, documentation: "completed", completionRule, documenterCall: docs.writer.callId });
+      await fusion.finalize(run, true, { corrections, correctness: correctness.envelope.verdict, security: security.envelope.verdict, documentation: "completed", completionRule, documenterCall: docs.writer.callId, planPath: workspacePlan });
       const findings = [...correctness.envelope.findings, ...security.envelope.findings];
       const count = (severity: string) => findings.filter((finding) => finding.severity === severity).length;
-      notifyResult(pi, "Coordinate PASS", run, `Profile: ${run.profile.name}\nGate: PASS\nCorrectness: ${correctness.envelope.verdict}\nSecurity: ${security.envelope.verdict}\nDocumentation: completed`, true, { gateDigest: gate.digest, gateBaseline: "RED", gateFinal: "GREEN", verdict: "PASS", blocker: count("BLOCKER"), high: count("HIGH"), medium: count("MEDIUM"), low: count("LOW") });
+      notifyResult(pi, "Coordinate PASS", run, `Profile: ${run.profile.name}\nGate: PASS\nCorrectness: ${correctness.envelope.verdict}\nSecurity: ${security.envelope.verdict}\nDocumentation: completed\nPlan: ${workspacePlan}`, true, { gateDigest: gate.digest, gateBaseline: "RED", gateFinal: "GREEN", verdict: "PASS", blocker: count("BLOCKER"), high: count("HIGH"), medium: count("MEDIUM"), low: count("LOW") });
     } catch (error) { await fusion.finalize(run, false, { error: errorText(error), documentation: "skipped unless prior stages passed" }); throw error; }
   }));
+
+  pi.registerCommand("kor-replay", {
+    description: "Re-render a finished run's mission report from events.jsonl + summary.json",
+    handler: async (raw, ctx) => {
+      const dir = raw.trim();
+      if (!dir) { ctx.ui.notify("Usage: /kor-replay <run-dir>", "error"); return; }
+      const runDir = path.resolve(ctx.cwd, dir);
+      const summaryPath = path.join(runDir, "summary.json");
+      const reportPath = path.join(runDir, "report.md");
+      if (!fs.existsSync(summaryPath)) { ctx.ui.notify(`summary.json missing in ${runDir}`, "error"); return; }
+      const summary = JSON.parse(await fs.promises.readFile(summaryPath, "utf8")) as Record<string, unknown>;
+      let report = fs.existsSync(reportPath) ? await fs.promises.readFile(reportPath, "utf8") : "";
+      if (!report) {
+        const callsPath = path.join(runDir, "calls.jsonl");
+        const calls = fs.existsSync(callsPath)
+          ? (await fs.promises.readFile(callsPath, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as {
+            id: string; role: string; lane: string; stage: string; model: string; durationMs: number;
+            usage: { input: number; output: number; cost: number; turns: number }; exitCode: number;
+          })
+          : [];
+        report = buildMissionReport({
+          workflow: String(summary.workflow ?? "replay"),
+          profile: String(summary.profile ?? "sota"),
+          ok: Boolean(summary.ok),
+          startedAt: String(summary.startedAt ?? ""),
+          finishedAt: String(summary.finishedAt ?? ""),
+          calls,
+          fusionReceipts: [],
+          artifactNames: await listArtifactNames(runDir),
+        });
+      }
+      pi.sendMessage({
+        customType: "kor-pi",
+        content: report,
+        display: true,
+        details: { ok: Boolean(summary.ok), workflow: "kor-replay", runId: path.basename(runDir), artifactsDir: runDir, profile: String(summary.profile ?? "sota"), replay: true },
+      });
+    },
+  });
 
   pi.registerCommand("team", {
     description: "Deterministic team workflow help; orchestration never delegates to the host model",

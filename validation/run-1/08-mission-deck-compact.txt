@@ -1,0 +1,9 @@
+Mission Deck — compact mode
+Compact presentation: timeline/header only
+
+KOR MISSION DECK · /coordinate · sota · build · 2s · $0.0000
+●  scout        · ⛨#a1b2c3d4 RED/ · calls 6/64
+✔  plan        
+●  build       
+⚗ scout fused: 9 consensus · 2 conflicts resolved · A-only 3 · B-only 1 · 0
+discarded

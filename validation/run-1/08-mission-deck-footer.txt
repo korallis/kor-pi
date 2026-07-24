@@ -1,0 +1,4 @@
+Mission Deck — per-family footer
+Footer with active children, budget, and per-model cost split
+
+⚡ sota · ● coordinate/build · 2 children · 6/64 · claude-fable-5 $0.00 / gpt-5.6-sol $0.00 · ⇥ focus · ^K inspect · esc cancel

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="883" height="1003" viewBox="0 0 883 1003" role="img" aria-labelledby="title desc">
+  <title id="title">Mission report — end-of-run</title>
+  <desc id="desc">Structured mission report with stage table, fusion receipts, gate, envelopes</desc>
+  <rect width="100%" height="100%" rx="12" fill="#0d1117"/>
+  <circle cx="22" cy="20" r="5" fill="#ff5f57"/><circle cx="39" cy="20" r="5" fill="#febc2e"/><circle cx="56" cy="20" r="5" fill="#28c840"/>
+  <text x="441.5" y="25" text-anchor="middle" class="title">Mission report — end-of-run</text>
+  <line x1="0" y1="38" x2="883" y2="38" stroke="#30363d"/>
+  <text x="24" y="65" class="terminal-line"># Mission report — /coordinate</text>
+  <text x="24" y="84" class="terminal-line"></text>
+  <text x="24" y="103" class="terminal-line">- Profile: sota</text>
+  <text x="24" y="122" class="terminal-line">- Result: PASS</text>
+  <text x="24" y="141" class="terminal-line">- Started: 2026-07-24T09:00:00.000Z</text>
+  <text x="24" y="160" class="terminal-line">- Finished: 2026-07-24T09:08:12.000Z</text>
+  <text x="24" y="179" class="terminal-line"></text>
+  <text x="24" y="198" class="terminal-line">## Stage table</text>
+  <text x="24" y="217" class="terminal-line"></text>
+  <text x="24" y="236" class="terminal-line">| Stage | Duration | Cost | Outcome |</text>
+  <text x="24" y="255" class="terminal-line">|---|---:|---:|---|</text>
+  <text x="24" y="274" class="terminal-line">| scout | 17.5s | $0.1397 | ok |</text>
+  <text x="24" y="293" class="terminal-line">| plan | 12.0s | $0.1100 | ok |</text>
+  <text x="24" y="312" class="terminal-line">| build | 45.0s | $0.4200 | ok |</text>
+  <text x="24" y="331" class="terminal-line"></text>
+  <text x="24" y="350" class="terminal-line">## Per-model usage</text>
+  <text x="24" y="369" class="terminal-line"></text>
+  <text x="24" y="388" class="terminal-line">- claude-agent-sdk/claude-fable-5: $0.1712 · 26% · 48500 tok</text>
+  <text x="24" y="407" class="terminal-line">- openai-codex/gpt-5.6-sol: $0.4985 · 74% · 86100 tok</text>
+  <text x="24" y="426" class="terminal-line"></text>
+  <text x="24" y="445" class="terminal-line">## Fusion receipts</text>
+  <text x="24" y="464" class="terminal-line"></text>
+  <text x="24" y="483" class="terminal-line">- ⚗ scout fused: 9 consensus · 2 conflicts resolved · A-only 3 · B-only 1 · 0 discarded</text>
+  <text x="24" y="502" class="terminal-line"></text>
+  <text x="24" y="521" class="terminal-line">## Gate lifecycle</text>
+  <text x="24" y="540" class="terminal-line"></text>
+  <text x="24" y="559" class="terminal-line">- digest #a1b2c3d4e5f6 · baseline RED · final GREEN · corrections 0</text>
+  <text x="24" y="578" class="terminal-line"></text>
+  <text x="24" y="597" class="terminal-line">## Envelopes</text>
+  <text x="24" y="616" class="terminal-line"></text>
+  <text x="24" y="635" class="terminal-line">- review: PASS WITH NOTES · ARCHITECT: PASS WITH NOTES / BUILDER: PASS · BLOCKER 0 · HIGH 0 · fixes 0</text>
+  <text x="24" y="654" class="terminal-line"></text>
+  <text x="24" y="673" class="terminal-line">## Diffstat</text>
+  <text x="24" y="692" class="terminal-line"></text>
+  <text x="24" y="711" class="terminal-line">```</text>
+  <text x="24" y="730" class="terminal-line">12 files changed, 420 insertions(+), 88 deletions(-)</text>
+  <text x="24" y="749" class="terminal-line">```</text>
+  <text x="24" y="768" class="terminal-line"></text>
+  <text x="24" y="787" class="terminal-line">## Artifact tree</text>
+  <text x="24" y="806" class="terminal-line"></text>
+  <text x="24" y="825" class="terminal-line">- summary.json</text>
+  <text x="24" y="844" class="terminal-line">- mission-report.md</text>
+  <text x="24" y="863" class="terminal-line">- provenance.json</text>
+  <text x="24" y="882" class="terminal-line">- gate.sh</text>
+  <text x="24" y="901" class="terminal-line"></text>
+  <text x="24" y="920" class="terminal-line">## Fused markdown</text>
+  <text x="24" y="939" class="terminal-line"></text>
+  <text x="24" y="958" class="terminal-line">Coordinate run completed with complementary scout briefs and anonymized reduction.</text>
+  <text x="24" y="977" class="terminal-line"></text>
+  <style>
+    .title { fill: #8b949e; font: 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .terminal-line { fill: #e6edf3; font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre; }
+  </style>
+</svg>

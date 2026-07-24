@@ -1,0 +1,10 @@
+Mission Deck — fusion receipt
+Timeline with fusion receipt after anonymized reduction
+
+KOR MISSION DECK · /fusion · sota · fusion-reduce · 2s · $0.0000
+●  fusion       · calls 2/3
+⚗ fusion fused: 4 consensus · 1 conflict resolved · A-only 1 · B-only 2 · 0 discarded
+▸ ◆ fable 5 (ARCHITECT) · drafting constraints and failure modes  2s · 0 tok · │ ▶ GPT 5.6 sol (BUILDER) · probing concrete implementation paths  2s · 0 tok · 
+$0.00                                                                          │ $0.00                                                                         
+  └ read docs/fusionspec.md                                                    │   └ read package.json                                                         
+⇥ focus · ^K inspect · esc cancel

@@ -1,0 +1,13 @@
+Mission Deck — lane activity cards
+Model-first cards with complementary phrases and collapsed activity trails
+
+KOR MISSION DECK · /coordinate · sota · build · 2s · $0.0000
+●  scout        · ⛨#a1b2c3d4 RED/ · calls 6/64
+✔  plan        
+●  build       
+⚗ scout fused: 9 consensus · 2 conflicts resolved · A-only 3 · B-only 1 · 0 discarded
+▸ ◆ fable 5 (ARCHITECT) · mapping the repository (breadth)  2s · 0 tok · $0.00 │ ▶ GPT 5.6 sol (BUILDER) · tracing scout → plan → gate path (depth)  2s · 0 tok
+  └ read extensions/kernel/index.ts, extensions/commands.ts · grep runPair,    │ · $0.00                                                                       
+reducePair                                                                     │   └ read extensions/kernel/intelligence.ts · bash bun run test                
+Envelope PASS WITH NOTES · ARCHITECT: PASS WITH NOTES / BUILDER: PASS · BLOCKER 0 · HIGH 0 · fixes 0
+⇥ focus · ^K inspect · esc cancel

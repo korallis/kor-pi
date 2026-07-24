@@ -1,0 +1,50 @@
+$ node scripts/validate.mjs
+[CHECK] package manifest PASS
+[CHECK] Bun is the frozen package manager PASS
+[CHECK] evidence version matches package PASS
+[CHECK] single bootstrap extension PASS
+[CHECK] focused prompt collisions removed PASS — focused roles are extension handlers
+[CHECK] schema version 2 PASS
+[CHECK] exactly two profiles PASS
+[CHECK] SOTA pair PASS
+[CHECK] workhorse pair PASS
+[CHECK] no role model routing PASS
+[CHECK] role scout PASS
+[CHECK] role planner PASS
+[CHECK] role builder PASS
+[CHECK] role reviewer PASS
+[CHECK] role security-reviewer PASS
+[CHECK] role documenter PASS
+[CHECK] command /kor-profile PASS
+[CHECK] command /kor-routes PASS
+[CHECK] command /kor-doctor PASS
+[CHECK] command /kor-config PASS
+[CHECK] command /kor-ui PASS
+[CHECK] command /scout PASS
+[CHECK] command /plan PASS
+[CHECK] command /build PASS
+[CHECK] command /review PASS
+[CHECK] command /security PASS
+[CHECK] command /document PASS
+[CHECK] command /parallel PASS
+[CHECK] command /debate PASS
+[CHECK] command /coordinate PASS
+[CHECK] command /team PASS
+[CHECK] command /opinion PASS
+[CHECK] command /fusion PASS
+[CHECK] command /auto-validate PASS
+[CHECK] command /kor-replay PASS
+[CHECK] kernel owns physical child creation PASS — extensions/kernel/index.ts
+[CHECK] profile selection surface PASS
+[CHECK] review envelope and immutable gate PASS
+[CHECK] security hardening PASS
+[CHECK] artifact provenance contract PASS
+[CHECK] Mission Deck default-on PASS
+[CHECK] kernel event streaming PASS
+[CHECK] complementary briefs and anonymized reduction PASS
+[CHECK] claim verification and plan checkpoint PASS
+[CHECK] no legacy namespace PASS
+[CHECK] fusion-native docs PASS
+[CHECK] shipped role thinking defaults PASS
+[RESULT] PASS — kor-pi 3 fusion-native static contract validated
+EXIT:0

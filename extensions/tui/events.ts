@@ -1,5 +1,5 @@
 export const KOR_EVENT_KINDS = [
-  "run-start", "stage-start", "lane-spawn", "lane-stream", "lane-tool",
+  "run-start", "stage-start", "lane-spawn", "lane-stream", "lane-tool", "lane-activity",
   "lane-done", "lane-retry", "reduce-start", "reduce-done", "gate-sealed",
   "gate-run", "envelope", "writer-round", "budget", "stage-done",
   "run-cancelled", "run-done",
@@ -17,22 +17,38 @@ interface EventBase<K extends KorEventKind, P extends Record<string, unknown>> {
   payload: P;
 }
 
+export interface FusionSummaryView {
+  consensus: number;
+  conflicts: Array<{ topic: string; resolution: string; evidence: string }>;
+  aOnly: number;
+  bOnly: number;
+  discarded: Array<{ claim: string; reason: string }>;
+}
+
+export interface ActivityTrailView {
+  verb: string;
+  targets: string[];
+  count: number;
+  state: "running" | "done";
+}
+
 export type KorEvent =
   | EventBase<"run-start", { profile: string; architect: string; builder: string; maxCalls: number; maxParallel: number; artifactsDir: string }>
   | EventBase<"stage-start", { stage: string; role?: string; topology?: string }>
-  | EventBase<"lane-spawn", { callId: string; stage: string; lane: string; role: string; model: string; thinking: string; tools: string[]; attempt: number }>
+  | EventBase<"lane-spawn", { callId: string; stage: string; lane: string; role: string; model: string; thinking: string; tools: string[]; attempt: number; activityPhrase?: string }>
   | EventBase<"lane-stream", { callId: string; state: "starting" | "thinking" | "responding" | "settled"; preview: string }>
   | EventBase<"lane-tool", { callId: string; phase: "start" | "update" | "end"; label: string }>
+  | EventBase<"lane-activity", { callId: string; trail: ActivityTrailView[]; phrase?: string }>
   | EventBase<"lane-done", { callId: string; exitCode: number; durationMs: number; usage: UsageView; timedOut: boolean; cancelled: boolean; stopReason?: string }>
   | EventBase<"lane-retry", { callId: string; stage: string; attempt: number }>
   | EventBase<"reduce-start", { stage: string; role: string }>
-  | EventBase<"reduce-done", { stage: string; callId: string; ok: boolean }>
+  | EventBase<"reduce-done", { stage: string; callId: string; ok: boolean; fusion?: FusionSummaryView; receipt?: string }>
   | EventBase<"gate-sealed", { stage: string; digest: string }>
   | EventBase<"gate-run", { round: number; phase: "baseline" | "final" | "post-documentation"; color: "RED" | "GREEN"; exitCode: number; digest?: string }>
-  | EventBase<"envelope", { stage: string; verdict: string; blocker: number; high: number; medium: number; low: number; requiredFixes: number }>
+  | EventBase<"envelope", { stage: string; verdict: string; blocker: number; high: number; medium: number; low: number; requiredFixes: number; laneVerdicts?: { architect: string; builder: string } }>
   | EventBase<"writer-round", { round: number; corrections: number; stage: string }>
   | EventBase<"budget", { used: number; max: number }>
-  | EventBase<"stage-done", { stage: string; ok: boolean }>
+  | EventBase<"stage-done", { stage: string; ok: boolean; durationMs?: number; cost?: number }>
   | EventBase<"run-cancelled", { reason: string; artifactsDir: string }>
   | EventBase<"run-done", { ok: boolean; partial: boolean; artifactsDir: string; usage: UsageView; calls: number }>
 ;
@@ -64,7 +80,7 @@ export class MissionEventBus {
   subscribe(listener: KorEventListener): () => void {
     this.listeners.add(listener);
     let disposed = false;
-    return () => { if (!disposed) { disposed = true; this.listeners.delete(listener); } };
+    return () => { if (disposed) return; disposed = true; this.listeners.delete(listener); };
   }
 
   listenerCount(): number { return this.listeners.size; }
@@ -94,6 +110,15 @@ export function redactPreview(value: unknown, max = 240): string {
 
 export function eventLineLog(event: KorEvent): string {
   const p = event.payload as Record<string, unknown>;
+  if (event.kind === "lane-spawn" && typeof p.activityPhrase === "string") {
+    return `[KOR ${event.workflow}] ${String(p.model ?? p.lane)} · ${p.activityPhrase}`;
+  }
+  if (event.kind === "lane-activity" && typeof p.phrase === "string") {
+    return `[KOR ${event.workflow}] activity ${p.phrase}`;
+  }
+  if (event.kind === "reduce-done" && typeof p.receipt === "string") {
+    return `[KOR ${event.workflow}] ${p.receipt}`;
+  }
   const subject = p.stage ?? p.role ?? p.callId ?? "run";
   const status = p.verdict ?? p.color ?? p.exitCode ?? p.state ?? "";
   return `[KOR ${event.workflow}] ${event.kind} ${String(subject)}${status === "" ? "" : ` ${String(status)}`}`;

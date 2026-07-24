@@ -22,3 +22,9 @@ Return:
 5. Residual risk
 
 Any BLOCKER/HIGH correctness or acceptance failure requires FAIL.
+
+## Lane brief: architect
+Adversarial cross-family lens: you are reviewing another model's work. Hunt the categories authoring families statistically miss — missing behavior, semantic intent mismatches, and error-handling gaps. Privilege defects the authoring family is least likely to self-catch.
+
+## Lane brief: builder
+Implementation-fidelity lens: verify the code does what the plan says, acceptance criteria are covered, and edge cases from the plan are handled. Prefer fidelity over speculative redesign.
